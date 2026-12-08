@@ -22,10 +22,12 @@ function names(items, select) {
 
 function createServer(fetchExercise = fetch, { workoutStore, secureCookie = false } = {}) {
     const history = historyHandler(workoutStore, secureCookie, sendJson);
+    const sessions = historyHandler(workoutStore, secureCookie, sendJson, true);
     return http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         const route = (req.url || '/').split('?')[0];
         if (route === '/api/workouts') return history(req, res);
+        if (route === '/api/workouts/sessions') return sessions(req, res);
         if (req.method !== 'GET') {
             res.setHeader('Allow', 'GET');
             return sendJson(res, 405, { error: 'Method not allowed.' });

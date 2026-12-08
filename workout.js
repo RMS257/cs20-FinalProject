@@ -9,37 +9,64 @@ const historyList = document.querySelector('#history');
 const status = document.querySelector('#log-status');
 const reps = document.querySelector('#reps');
 const weight = document.querySelector('#weight');
-const saveButton = document.querySelector('#log-form button');
+const addButton = document.querySelector('#log-form button');
+const saveWorkout = document.querySelector('#save-workout');
+const draftList = document.querySelector('#draft-sets');
+const lastTime = document.querySelector('#last-time');
 const historyMode = document.querySelector('#history-mode');
-const storageKey = 'forge-demo-sets-v1';
+const legacyKey = 'forge-demo-sets-v1';
+const workoutKey = 'forge-demo-workouts-v1';
+const historyEndpoint = '/api/workouts/sessions';
 let lookupVersion = 0;
-let attempts = [];
-let historyReadable = true;
+let olderSets = [];
+let workouts = [];
+let draft = [];
+let requestId = null;
+let isSaving = false;
 let storage = null;
+
+function readSaved(key) {
+    const rows = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(rows)) throw new Error('Invalid saved history');
+    return rows;
+}
 
 async function loadHistory() {
     try {
-        const response = await fetch('/api/workouts');
+        const response = await fetch(historyEndpoint);
         if (!response.ok) throw new Error('History unavailable');
         const data = await response.json();
-        storage = data.storage;
-        if (storage === 'mongodb') {
-            attempts = data.sets;
-            historyMode.textContent = 'Saved to MongoDB for this browser. Member sign-in isn’t built yet.';
-        } else if (storage === 'browser') {
-            historyMode.textContent = 'Browser-only demo. MongoDB is not configured.';
-            const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-            if (!Array.isArray(saved)) throw new Error('Unexpected history');
-            attempts = saved;
+        if (data.storage === 'mongodb') {
+            workouts = data.workouts;
+            olderSets = data.sets;
+            historyMode.textContent = 'Workouts are saved to MongoDB for this browser. Member sign-in isn’t built yet.';
+        } else if (data.storage === 'browser') {
+            workouts = readSaved(workoutKey);
+            olderSets = readSaved(legacyKey);
+            historyMode.textContent = 'Browser-only demo. Your workouts stay in this browser.';
         } else {
             throw new Error('Unknown storage mode');
         }
-        saveButton.disabled = false;
+        storage = data.storage;
     } catch {
-        historyReadable = false;
         historyMode.textContent = 'Workout history is unavailable. Reload to try again.';
     }
     renderHistory();
+    renderDraft();
+    renderLastTime();
+}
+
+function setResult(set) {
+    const unit = String(set.id) === '458' ? 'seconds' : 'reps';
+    return set.reps + ' ' + unit + (set.weight === 0 ? ' at bodyweight' : ' at ' + set.weight + ' lb');
+}
+
+function renderLastTime() {
+    const id = exercise.value;
+    const fromWorkout = workouts.find(workout => workout.sets.some(set => String(set.id) === id));
+    const set = fromWorkout?.sets.filter(item => String(item.id) === id).at(-1) ||
+        olderSets.find(item => String(item.id) === id);
+    lastTime.textContent = set ? 'Last time: ' + setResult(set) : 'No previous set for this exercise.';
 }
 
 function resetDetails() {
@@ -49,6 +76,7 @@ function resetDetails() {
     selected.textContent = exercise.selectedOptions[0].text;
     reps.max = exercise.value === '458' ? '600' : '200';
     reps.value = exercise.value === '458' ? '30' : '10';
+    renderLastTime();
 }
 
 function setRoutine() {
@@ -58,18 +86,76 @@ function setRoutine() {
 
 function renderHistory() {
     historyList.replaceChildren();
-    if (!historyReadable || !attempts.length) {
+    if (!workouts.length && !olderSets.length) {
         const empty = document.createElement('li');
-        empty.textContent = historyReadable ? 'No sets logged yet.' : 'Saved history could not be read.';
+        empty.textContent = 'No workouts saved yet.';
         historyList.append(empty);
         return;
     }
-    for (const set of attempts.slice(0, 20)) {
-        const entry = document.createElement('li');
-        const unit = set.id === '458' ? 'seconds' : 'reps';
-        entry.textContent = set.name + ' · ' + set.reps + ' ' + unit + ' · ' + set.weight + ' lb';
-        historyList.append(entry);
+    for (const workout of workouts.slice(0, 20)) {
+        const item = document.createElement('li');
+        const fold = document.createElement('details');
+        const summary = document.createElement('summary');
+        const date = new Date(workout.createdAt).toLocaleDateString();
+        summary.textContent = workout.name + ' · ' + workout.sets.length +
+            (workout.sets.length === 1 ? ' set' : ' sets') + ' · ' + date;
+        const contents = document.createElement('ul');
+        for (const set of workout.sets) {
+            const row = document.createElement('li');
+            row.textContent = set.name + ' · ' + setResult(set);
+            contents.append(row);
+        }
+        fold.append(summary, contents);
+        item.append(fold);
+        historyList.append(item);
     }
+    if (olderSets.length) {
+        const item = document.createElement('li');
+        const fold = document.createElement('details');
+        const heading = document.createElement('summary');
+        heading.textContent = 'Previously logged individual sets';
+        const list = document.createElement('ul');
+        for (const set of olderSets.slice(0, 20)) {
+            const row = document.createElement('li');
+            row.textContent = set.name + ' · ' + setResult(set);
+            list.append(row);
+        }
+        fold.append(heading, list);
+        item.append(fold);
+        historyList.append(item);
+    }
+}
+
+function renderDraft() {
+    draftList.replaceChildren();
+    routine.disabled = draft.length > 0;
+    addButton.disabled = !storage || isSaving || draft.length >= 30;
+    saveWorkout.disabled = !storage || isSaving || !draft.length;
+    if (!draft.length) {
+        const row = document.createElement('li');
+        row.textContent = 'Add a set to start your workout.';
+        draftList.append(row);
+        return;
+    }
+    draft.forEach((set, index) => {
+        const row = document.createElement('li');
+        const line = document.createElement('span');
+        line.textContent = set.name + ' · ' + setResult(set);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove-set';
+        remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', 'Remove set ' + (index + 1) + ': ' + set.name);
+        remove.disabled = isSaving;
+        remove.addEventListener('click', () => {
+            draft.splice(index, 1);
+            requestId = null;
+            renderDraft();
+            addButton.focus();
+        });
+        row.append(line, remove);
+        draftList.append(row);
+    });
 }
 
 routine.addEventListener('change', setRoutine);
@@ -108,43 +194,58 @@ lookup.addEventListener('click', async () => {
     }
 });
 
-document.querySelector('#log-form').addEventListener('submit', async event => {
+document.querySelector('#log-form').addEventListener('submit', event => {
     event.preventDefault();
-    if (!historyReadable || saveButton.disabled) return;
-
-    const set = {
+    if (addButton.disabled) return;
+    draft.push({
         id: Number(exercise.value),
+        name: exercise.selectedOptions[0].text,
         reps: reps.valueAsNumber,
         weight: weight.valueAsNumber
-    };
-    saveButton.disabled = true;
-    status.textContent = 'Saving…';
+    });
+    requestId = null;
+    renderDraft();
+    status.textContent = 'Set added. Save the workout when you’re done.';
+});
+
+saveWorkout.addEventListener('click', async () => {
+    if (saveWorkout.disabled) return;
+    isSaving = true;
+    renderDraft();
+    status.textContent = 'Saving workout…';
+    const name = routine.selectedOptions[0].text;
     try {
+        requestId ||= crypto.randomUUID();
+        const data = { requestId, routine: routine.value, sets: draft };
+        let workout;
         if (storage === 'mongodb') {
-            const response = await fetch('/api/workouts', {
+            const response = await fetch(historyEndpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(set)
+                body: JSON.stringify(data)
             });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error);
-            attempts = [data.set, ...attempts].slice(0, 20);
+            if (!response.ok) throw new Error('Workout save failed');
+            workout = (await response.json()).workout;
         } else {
-            const entry = { ...set, id: String(set.id), name: exercise.selectedOptions[0].text };
-            const updated = [entry, ...attempts].slice(0, 100);
-            localStorage.setItem(storageKey, JSON.stringify(updated));
-            attempts = updated;
+            workout = { ...data, name, createdAt: new Date().toISOString() };
+            const updated = [workout, ...workouts.filter(item => item.requestId !== requestId)].slice(0, 100);
+            localStorage.setItem(workoutKey, JSON.stringify(updated));
         }
+        workouts = [workout, ...workouts.filter(item => item.requestId !== requestId)].slice(0, 20);
+        draft = [];
+        requestId = null;
         renderHistory();
-        status.textContent = 'Set saved.';
+        historyList.querySelector('details')?.setAttribute('open', '');
+        renderLastTime();
+        status.textContent = 'Workout saved. Open it again under Workout history.';
     } catch {
-        status.textContent = storage === 'mongodb'
-            ? 'Set was not confirmed. Reload to check history before trying again.'
-            : 'This browser could not save your set.';
+        status.textContent = 'Couldn’t confirm the save. Your sets are still here; try saving again.';
     } finally {
-        saveButton.disabled = false;
+        isSaving = false;
+        renderDraft();
     }
 });
 
 setRoutine();
+renderDraft();
 loadHistory();

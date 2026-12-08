@@ -111,3 +111,32 @@
 .muscle-legend .secondary::before {
     background: #ffbe70;
 }
+
+.last-time {
+    color: #b7efb8;
+}
+
+.draft-heading {
+    margin-top: 24px;
+}
+
+.draft-sets {
+    padding-left: 1.3rem;
+}
+
+.draft-sets li {
+    margin-block: 8px;
+}
+
+.workout .remove-set {
+    margin: 0 0 0 10px;
+    border: 1px solid #8a8a8a;
+    border-radius: 4px;
+    color: #eee;
+    background: #242424;
+}
+
+.workout-history summary {
+    cursor: pointer;
+    font-weight: bold;
+}

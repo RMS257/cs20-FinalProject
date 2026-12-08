@@ -67,3 +67,35 @@ test('database failure is reported without leaking internal connection details',
     assert.equal(result.status, 503);
     assert.doesNotMatch(JSON.stringify(await result.json()), /internal URI/);
 });
+
+test('whole workouts validate the routine, keep set order and have isolated history', async t => {
+    const buckets = new Map();
+    const store = { ...exampleStore(),
+        listSessions: async owner => [...(buckets.get(owner)?.values() || [])],
+        saveSession: async (owner, workout) => {
+            if (!buckets.has(owner)) buckets.set(owner, new Map());
+            const work = buckets.get(owner);
+            if (!work.has(workout.requestId)) work.set(workout.requestId, workout);
+            return work.get(workout.requestId);
+        }
+    };
+    const url = (await listen(t, store)) + '/sessions';
+    const first = await fetch(url);
+    const cookie = first.headers.get('set-cookie').split(';')[0];
+    assert.deepEqual((await first.json()).workouts, []);
+    const workout = {
+        routine: 'push',
+        requestId: 'a024c52a-18ef-4282-ab76-d743aee9c73a',
+        sets: [{ id: 73, reps: 8, weight: 95 }, { id: 687, reps: 10, weight: 45 }]
+    };
+    assert.equal((await post(url, cookie, { ...workout, sets: [] })).status, 400);
+    assert.equal((await post(url, cookie, { ...workout, routine: 'pull' })).status, 400);
+    const save = await post(url, cookie, workout);
+    assert.equal(save.status, 201);
+    const { workout: result } = await save.json();
+    assert.equal(result.name, 'Upper Body Push');
+    assert.deepEqual(result.sets.map(set => set.name), ['Bench Press', 'Overhead Press']);
+    assert.equal((await post(url, cookie, workout)).status, 201);
+    assert.deepEqual((await (await fetch(url, { headers: { Cookie: cookie } })).json()).workouts, [result]);
+    assert.deepEqual((await (await fetch(url)).json()).workouts, []);
+});
