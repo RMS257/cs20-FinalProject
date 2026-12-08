@@ -14,6 +14,11 @@ const saveWorkout = document.querySelector('#save-workout');
 const draftList = document.querySelector('#draft-sets');
 const lastTime = document.querySelector('#last-time');
 const historyMode = document.querySelector('#history-mode');
+const memberPanel = document.querySelector('#member-panel');
+const memberGuest = document.querySelector('#member-guest');
+const memberNote = document.querySelector('#member-note');
+const memberStatus = document.querySelector('#member-status');
+const signOut = document.querySelector('#member-sign-out');
 const legacyKey = 'forge-demo-sets-v1';
 const workoutKey = 'forge-demo-workouts-v1';
 const historyEndpoint = '/api/workouts/sessions';
@@ -24,6 +29,9 @@ let draft = [];
 let requestId = null;
 let isSaving = false;
 let storage = null;
+let member = null;
+let accountsEnabled = false;
+let authBusy = false;
 
 function readSaved(key) {
     const rows = JSON.parse(localStorage.getItem(key) || '[]');
@@ -39,7 +47,11 @@ async function loadHistory() {
         if (data.storage === 'mongodb') {
             workouts = data.workouts;
             olderSets = data.sets;
-            historyMode.textContent = 'Workouts are saved to MongoDB for this browser. Member sign-in isn’t built yet.';
+            accountsEnabled = Boolean(data.accountsEnabled);
+            member = data.member || null;
+            historyMode.textContent = member
+                ? 'Showing workouts saved to your account.'
+                : 'Guest history is saved to MongoDB for this browser. Sign in to keep a separate member history.';
         } else if (data.storage === 'browser') {
             workouts = readSaved(workoutKey);
             olderSets = readSaved(legacyKey);
@@ -51,6 +63,7 @@ async function loadHistory() {
     } catch {
         historyMode.textContent = 'Workout history is unavailable. Reload to try again.';
     }
+    renderMember();
     renderHistory();
     renderDraft();
     renderLastTime();
@@ -129,8 +142,8 @@ function renderHistory() {
 function renderDraft() {
     draftList.replaceChildren();
     routine.disabled = draft.length > 0;
-    addButton.disabled = !storage || isSaving || draft.length >= 30;
-    saveWorkout.disabled = !storage || isSaving || !draft.length;
+    addButton.disabled = !storage || isSaving || authBusy || draft.length >= 30;
+    saveWorkout.disabled = !storage || isSaving || authBusy || !draft.length;
     if (!draft.length) {
         const row = document.createElement('li');
         row.textContent = 'Add a set to start your workout.';
@@ -221,9 +234,13 @@ saveWorkout.addEventListener('click', async () => {
         if (storage === 'mongodb') {
             const response = await fetch(historyEndpoint, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-Forge-Member': member?.username || '!guest' },
                 body: JSON.stringify(data)
             });
+            if (response.status === 409) {
+                status.textContent = 'Your sign-in changed. Reload before saving this workout.';
+                return;
+            }
             if (!response.ok) throw new Error('Workout save failed');
             workout = (await response.json()).workout;
         } else {
@@ -245,6 +262,69 @@ saveWorkout.addEventListener('click', async () => {
         renderDraft();
     }
 });
+
+
+function renderMember() {
+    memberPanel.hidden = !accountsEnabled;
+    memberGuest.hidden = Boolean(member);
+    signOut.hidden = !member;
+    memberNote.textContent = member
+        ? 'Signed in as ' + member.username + '.'
+        : 'Sign in to find your account’s workouts on another device. Guest workouts stay separate.';
+    for (const button of memberPanel.querySelectorAll('button')) button.disabled = authBusy;
+}
+
+async function changeMember(action, fields, form) {
+    if (authBusy) return;
+    if (draft.length || isSaving) {
+        memberStatus.textContent = 'Save or remove your current sets before switching accounts.';
+        return;
+    }
+    authBusy = true;
+    memberStatus.textContent = 'Please wait…';
+    renderMember();
+    renderDraft();
+    try {
+        const response = await fetch('/api/members/' + action, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(fields)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            memberStatus.textContent = data.error || 'Member sign-in is temporarily unavailable.';
+            return;
+        }
+        form?.reset();
+        storage = null;
+        workouts = [];
+        olderSets = [];
+        member = data.member;
+        memberGuest.open = false;
+        renderHistory();
+        renderLastTime();
+        await loadHistory();
+        memberStatus.textContent = action === 'sign-out' ? 'Signed out.' : 'Signed in.';
+        (member ? signOut : memberGuest.querySelector('summary')).focus();
+    } catch {
+        memberStatus.textContent = 'Could not confirm this change. Reload to check your sign-in status.';
+    } finally {
+        authBusy = false;
+        renderMember();
+        renderDraft();
+    }
+}
+
+for (const action of ['sign-in', 'sign-up']) {
+    const form = document.querySelector('#' + action + '-form');
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const data = new FormData(form);
+        changeMember(action, { username: data.get('username'), password: data.get('password') }, form);
+    });
+}
+
+signOut.addEventListener('click', () => changeMember('sign-out', {}));
 
 setRoutine();
 renderDraft();

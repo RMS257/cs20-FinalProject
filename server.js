@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
+const { memberAccess } = require('./member-auth');
 const { exercises, historyHandler } = require('./workout-api');
 const mime = {
     '.html': 'text/html; charset=utf-8',
@@ -20,12 +21,21 @@ function names(items, select) {
     return Array.isArray(items) ? items.map(select).filter(n => typeof n === 'string' && n) : [];
 }
 
-function createServer(fetchExercise = fetch, { workoutStore, secureCookie = false } = {}) {
-    const history = historyHandler(workoutStore, secureCookie, sendJson);
-    const sessions = historyHandler(workoutStore, secureCookie, sendJson, true);
+function createServer(fetchExercise = fetch, { workoutStore, secureCookie = false, publicOrigin } = {}) {
+    const auth = memberAccess(workoutStore?.members, secureCookie, sendJson);
+    const history = historyHandler(workoutStore, secureCookie, sendJson, false, workoutStore?.members ? auth : null);
+    const sessions = historyHandler(workoutStore, secureCookie, sendJson, true, workoutStore?.members ? auth : null);
     return http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         const route = (req.url || '/').split('?')[0];
+        if (req.method === 'POST' && route.startsWith('/api/')) {
+            const expectedOrigin = publicOrigin || (secureCookie ? 'https://' : 'http://') + req.headers.host;
+            if (req.headers['sec-fetch-site'] === 'cross-site' ||
+                (req.headers.origin && req.headers.origin !== expectedOrigin)) {
+                return sendJson(res, 403, { error: 'Request must come from the FORGE site.' });
+            }
+        }
+        if (route.startsWith('/api/members/')) return auth.handle(req, res, route);
         if (route === '/api/workouts') return history(req, res);
         if (route === '/api/workouts/sessions') return sessions(req, res);
         if (req.method !== 'GET') {
@@ -85,20 +95,29 @@ async function start() {
         if (error.code !== 'ENOENT') throw error;
     }
     const uri = process.env.MONGODB_URI;
+    const secureCookie = process.env.FORGE_SECURE_COOKIE === '1';
+    const publicOrigin = process.env.FORGE_PUBLIC_ORIGIN;
+    const host = process.env.HOST || '127.0.0.1';
+    if (uri && !['127.0.0.1', 'localhost', '::1'].includes(host) &&
+        (!secureCookie || !publicOrigin?.startsWith('https://'))) {
+        throw new Error('Non-local member accounts require HTTPS and FORGE_PUBLIC_ORIGIN.');
+    }
+    if (publicOrigin && new URL(publicOrigin).origin !== publicOrigin) throw new Error('Invalid public origin.');
     const workoutStore = uri ? await require('./mongo-workouts').openMongoWorkouts(
         uri, process.env.MONGODB_DB || 'forge_fitness_demo'
     ) : undefined;
     const port = Number(process.env.PORT || 3000);
     const server = createServer(fetch, {
         workoutStore,
-        secureCookie: process.env.FORGE_SECURE_COOKIE === '1'
+        secureCookie,
+        publicOrigin
     });
     for (const signal of ['SIGTERM', 'SIGINT']) {
         process.once(signal, () => server.close(async () => {
             await workoutStore?.close();
         }));
     }
-    server.listen(port, process.env.HOST || '127.0.0.1', () => {
+    server.listen(port, host, () => {
         console.log('FORGE Fitness: http://localhost:' + port +
             ' (' + (workoutStore ? 'MongoDB history' : 'browser-only history') + ')');
     });

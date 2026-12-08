@@ -13,7 +13,7 @@ function browserKey(req) {
 
 async function readJson(req, limit) {
     if ((req.headers['content-type'] || '').split(';')[0].trim() !== 'application/json') {
-        return { status: 415, error: 'Send the set as JSON.' };
+        return { status: 415, error: 'Send the request as JSON.' };
     }
     let body = '';
     let bytes = 0;
@@ -55,7 +55,7 @@ function validateSession(data) {
     return { routine, name: routineNames[routine], requestId, sets: validated };
 }
 
-function historyHandler(store, secureCookie, sendJson, sessions = false) {
+function historyHandler(store, secureCookie, sendJson, sessions = false, memberAccess = null) {
     return async (req, res) => {
         if (req.method !== 'GET' && req.method !== 'POST') {
             res.setHeader('Allow', 'GET, POST');
@@ -66,23 +66,32 @@ function historyHandler(store, secureCookie, sendJson, sessions = false) {
             return sendJson(res, 200, { storage: 'browser', sets: [], ...(sessions ? { workouts: [] } : {}) });
         }
 
-        let key = browserKey(req);
-        if (!key && req.method === 'POST') {
-            return sendJson(res, 409, { error: 'Reload to start a history session.' });
-        }
-        if (!key) {
-            key = randomBytes(32).toString('hex');
-            res.setHeader('Set-Cookie', 'forge_history=' + key +
-                '; Path=/api/workouts; HttpOnly; SameSite=Strict; Max-Age=2592000' +
-                (secureCookie ? '; Secure' : ''));
-        }
-        const owner = createHash('sha256').update(key).digest('hex');
-
         try {
+            const member = await memberAccess?.identify(req);
+            const expectedMember = req.headers['x-forge-member'];
+            if (memberAccess && req.method === 'POST' && expectedMember &&
+                expectedMember !== (member?.username || '!guest')) {
+                return sendJson(res, 409, { error: 'Your sign-in changed. Reload before saving.' });
+            }
+            let owner = member ? 'member:' + member.memberId : null;
+            if (!owner) {
+                let key = browserKey(req);
+                if (!key && req.method === 'POST') {
+                    return sendJson(res, 409, { error: 'Reload to start a history session.' });
+                }
+                if (!key) {
+                    key = randomBytes(32).toString('hex');
+                    res.setHeader('Set-Cookie', 'forge_history=' + key +
+                        '; Path=/api/workouts; HttpOnly; SameSite=Strict; Max-Age=2592000' +
+                        (secureCookie ? '; Secure' : ''));
+                }
+                owner = createHash('sha256').update(key).digest('hex');
+            }
             if (req.method === 'GET') {
                 if (!sessions) return sendJson(res, 200, { storage: 'mongodb', sets: await store.list(owner) });
                 const [sets, workouts] = await Promise.all([store.list(owner), store.listSessions(owner)]);
-                return sendJson(res, 200, { storage: 'mongodb', sets, workouts });
+                return sendJson(res, 200, { storage: 'mongodb', sets, workouts,
+                    ...(memberAccess ? { accountsEnabled: true, member: member ? { username: member.username } : null } : {}) });
             }
             const body = await readJson(req, sessions ? 16384 : 2048);
             if (body.status) return sendJson(res, body.status, { error: body.error });
@@ -100,4 +109,4 @@ function historyHandler(store, secureCookie, sendJson, sessions = false) {
     };
 }
 
-module.exports = { exercises, historyHandler };
+module.exports = { exercises, historyHandler, readJson };
