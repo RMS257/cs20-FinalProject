@@ -1,0 +1,14 @@
+{
+  "name": "forge-fitness",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "mongodb": "^6.22.0"
+  }
+}

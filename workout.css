@@ -1,0 +1,54 @@
+.workout {
+    padding-block: 36px;
+}
+
+.workout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.workout label {
+    display: block;
+    margin-top: 12px;
+}
+
+.workout select,
+.workout input {
+    width: 100%;
+    padding: 8px;
+    font: inherit;
+    background: #171717;
+    color: #eee;
+    border: 1px solid #8a8a8a;
+    border-radius: 4px;
+}
+
+.workout button {
+    margin-top: 16px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.workout button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+.workout-history {
+    margin-top: 18px;
+}
+
+.workout-history li + li {
+    margin-top: 6px;
+}
+
+.exercise-details p {
+    margin-block: 8px;
+}
+
+@media (max-width: 600px) {
+    .workout-grid {
+        grid-template-columns: 1fr;
+    }
+}
