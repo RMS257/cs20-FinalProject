@@ -52,3 +52,62 @@
         grid-template-columns: 1fr;
     }
 }
+
+.muscle-views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 280px;
+    margin: 14px auto 0;
+    text-align: center;
+}
+
+.muscle-view svg {
+    display: block;
+    width: 100%;
+    max-height: 190px;
+}
+
+.body-outline {
+    fill: #373b3d;
+    stroke: #737b82;
+    stroke-width: .65;
+}
+
+.body-region {
+    fill: #4c5459;
+    stroke: #272d30;
+    stroke-width: .6;
+}
+
+.body-region.primary {
+    fill: #73ed80;
+}
+
+.body-region.secondary {
+    fill: #ffbe70;
+}
+
+.muscle-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+}
+
+.muscle-legend span::before {
+    display: inline-block;
+    width: .75em;
+    height: .75em;
+    margin-right: .4em;
+    border-radius: 50%;
+    content: '';
+}
+
+.muscle-legend .primary::before {
+    background: #73ed80;
+}
+
+.muscle-legend .secondary::before {
+    background: #ffbe70;
+}

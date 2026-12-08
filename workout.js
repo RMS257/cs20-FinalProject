@@ -1,11 +1,5 @@
 'use strict';
 
-const routines = {
-    push: [[73, 'Bench Press'], [687, 'Overhead Press'], [1551, 'Push-Up']],
-    pull: [[475, 'Pull-ups'], [2762, 'Bent Over Row'], [1931, 'Dumbbell Curl']],
-    legs: [[507, 'Romanian Deadlift'], [984, 'Lunges'], [458, 'Plank']]
-};
-
 const routine = document.querySelector('#routine');
 const exercise = document.querySelector('#exercise');
 const selected = document.querySelector('#selected-exercise');
@@ -58,7 +52,7 @@ function resetDetails() {
 }
 
 function setRoutine() {
-    exercise.replaceChildren(...routines[routine.value].map(([id, name]) => new Option(name, id)));
+    exercise.replaceChildren(...forgeRoutines[routine.value].map(([id, name]) => new Option(name, id)));
     resetDetails();
 }
 
@@ -93,11 +87,14 @@ lookup.addEventListener('click', async () => {
         if (version !== lookupVersion) return;
 
         details.replaceChildren();
-        for (const [label, values] of [['Target muscles', data.muscles], ['Equipment', data.equipment]]) {
+        for (const [label, values] of [['Target muscles', data.muscles], ['Secondary muscles', data.secondaryMuscles], ['Equipment', data.equipment]]) {
             const line = document.createElement('p');
             line.textContent = label + ': ' + (values.join(', ') || 'Not listed');
             details.append(line);
         }
+        const diagram = document.createElement('div');
+        forgeMuscleDiagram.render(diagram, data.primaryIds, data.secondaryIds);
+        details.append(diagram);
         const source = document.createElement('a');
         source.href = data.source;
         source.textContent = 'Source: wger';

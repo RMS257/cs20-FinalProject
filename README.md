@@ -4,7 +4,7 @@ The original gym site now has a Workout Planner prototype. Start it with Node.js
 
     npm start
 
-Open http://localhost:3000 and choose **Workout Planner**. Pick a preset routine, select an exercise, then choose **Get exercise details**. The Node server requests public exercise data from [wger](https://wger.readthedocs.io/en/latest/api/api.html). No API key is needed. The exercise panel shows target muscles, equipment, and a source link. Logging a set still works if wger is unavailable.
+Open http://localhost:3000 and choose **Workout Planner**. Pick a preset routine, select an exercise, then choose **Get exercise details**. The Node server requests public exercise data from [wger](https://wger.readthedocs.io/en/latest/api/api.html). No API key is needed. The three routines offer 24 exercises. The exercise panel shows equipment, a source link, and a front/back diagram based on wger muscle IDs. Green marks primary muscles and amber marks secondary muscles. Logging a set still works if wger is unavailable.
 
 To demo, look up Bench Press under Upper Body Push, enter 8 reps and 95 lb, save, then reload the page and check that the entry is in Workout History.
 

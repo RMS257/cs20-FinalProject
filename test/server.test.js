@@ -24,7 +24,8 @@ test('lookup returns the expected exercise details from wger', async t => {
         assert.equal(options.redirect, 'error');
         return Response.json({
             id: 73,
-            muscles: [{ name: 'Pectoralis major', name_en: 'Chest' }],
+            muscles: [{ id: 4, name: 'Pectoralis major', name_en: 'Chest' }],
+            muscles_secondary: [{ id: 5, name: 'Triceps brachii', name_en: 'Triceps' }],
             equipment: [{ name: 'Barbell' }]
         });
     });
@@ -32,6 +33,9 @@ test('lookup returns the expected exercise details from wger', async t => {
     assert.equal(result.status, 200);
     assert.deepEqual(await result.json(), {
         muscles: ['Chest'],
+        secondaryMuscles: ['Triceps'],
+        primaryIds: [4],
+        secondaryIds: [5],
         equipment: ['Barbell'],
         source: 'https://wger.de/api/v2/exerciseinfo/73/'
     });

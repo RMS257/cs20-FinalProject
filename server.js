@@ -47,6 +47,9 @@ function createServer(fetchExercise = fetch, { workoutStore, secureCookie = fals
                 if (exercise.id !== id) throw new Error('Unexpected exercise response');
                 return sendJson(res, 200, {
                     muscles: names(exercise.muscles, entry => entry.name_en || entry.name),
+                    secondaryMuscles: names(exercise.muscles_secondary, entry => entry.name_en || entry.name),
+                    primaryIds: Array.isArray(exercise.muscles) ? exercise.muscles.map(entry => entry.id).filter(Number.isInteger) : [],
+                    secondaryIds: Array.isArray(exercise.muscles_secondary) ? exercise.muscles_secondary.map(entry => entry.id).filter(Number.isInteger) : [],
                     equipment: names(exercise.equipment, entry => entry.name),
                     source: 'https://wger.de/api/v2/exerciseinfo/' + id + '/'
                 });
@@ -59,7 +62,7 @@ function createServer(fetchExercise = fetch, { workoutStore, secureCookie = fals
         // Only serve the existing site's top-level public assets, never server files.
         const ext = path.extname(file);
         if (!/^[a-z0-9-]+\.(html|css|jpg)$/.test(file) &&
-            !['script.js', 'workout.js', 'classes.json'].includes(file)) {
+            !['script.js', 'workout.js', 'muscle-diagram.js', 'exercise-catalog.js', 'classes.json'].includes(file)) {
             return sendJson(res, 404, { error: 'Page not found.' });
         }
         try {

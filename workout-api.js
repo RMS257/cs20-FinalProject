@@ -1,10 +1,6 @@
 const { randomBytes, createHash } = require('node:crypto');
 
-const exercises = new Map([
-    [73, 'Bench Press'], [458, 'Plank'], [475, 'Pull-ups'],
-    [507, 'Romanian Deadlift'], [687, 'Overhead Press'], [984, 'Lunges'],
-    [1551, 'Push-Up'], [1931, 'Dumbbell Curl'], [2762, 'Bent Over Row']
-]);
+const exercises = new Map(Object.values(require('./exercise-catalog')).flat());
 
 function browserKey(req) {
     const cookie = (req.headers.cookie || '').split(';').map(part => part.trim())
