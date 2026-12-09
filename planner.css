@@ -1,0 +1,29 @@
+.plan-form { margin-block: 1.25rem; }
+.plan-controls, .plan-results {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.plan-form fieldset {
+    margin-block: 1rem;
+    padding: .6rem 1rem .9rem;
+    border: 1px solid #777;
+}
+.plan-form legend { padding-inline: .3rem; }
+.plan-form fieldset label { display: inline-block; margin: .45rem .75rem .25rem 0; }
+.plan-form input[type="checkbox"] { width: auto; accent-color: #82c885; }
+.plan-form textarea {
+    width: 100%;
+    padding: .7rem;
+    color: #eee;
+    background: #171717;
+    font: inherit;
+    border: 1px solid #8a8a8a;
+    border-radius: 4px;
+}
+.plan-form small { display: block; margin-bottom: .35rem; }
+.plan-form button { margin-right: .5rem; }
+.plan-form button[hidden] { display: none; }
+.plan-results a { text-decoration: underline; }
+.plan-results ul { padding-left: 1.2rem; }
+#plan-status { min-height: 1.5em; }

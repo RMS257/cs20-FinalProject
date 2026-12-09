@@ -1,0 +1,84 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { createServer } = require('../server');
+const { openAiPlanner } = require('../planner');
+
+const standard = { days: 3, minutes: 30, level: 'beginner', focus: ['chest', 'legs'],
+    gear: ['barbell', 'bench', 'dumbbell'], previous: [], note: '' };
+
+async function fixture(t, options = {}) {
+    const server = createServer(undefined, options);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const url = 'http://127.0.0.1:' + server.address().port;
+    return {
+        url,
+        async plan(patch, headers) {
+            const response = await fetch(url + '/api/planner', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+                body: JSON.stringify({ ...standard, ...patch })
+            });
+            return [response.status, await response.json()];
+        }
+    };
+}
+
+test('planner page, assets, and template work without a key', async t => {
+    const { url, plan } = await fixture(t);
+    const page = await fetch(url + '/planner.html');
+    assert.match(await page.text(), /Revise current plan/);
+    assert.equal((await fetch(url + '/planner-page.js')).status, 200);
+    assert.equal((await fetch(url + '/planner.js')).status, 404);
+    const [status, result] = await plan({ gear: [] });
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'template');
+    assert.equal(result.days.length, 3);
+    assert.ok(result.days.every(day => day.minutes <= 30 && day.exercises.every(e => !e.gear.length)));
+    assert.equal((await plan({ note: 'make it easier' }))[0], 503);
+});
+
+test('no-bench follow-up validates gear, preserves unaffected sessions and exposes loggable IDs', async t => {
+    const { plan } = await fixture(t, { createPlan: async ({ spec, allowed }) => {
+        if (!spec.note) return [[73, 203], [1551, 984], [203, 1551]];
+        assert.equal(allowed.some(e => e.id === 73), false);
+        return [[1551, 203], [203], [984]];
+    } });
+    const [, first] = await plan({});
+    assert.equal(first.mode, 'ai');
+    const previous = first.days.map(d => d.exercises.map(e => e.id));
+    const [status, result] = await plan({ previous, note: 'I no longer have a bench. Push-ups are okay.' });
+    assert.equal(status, 200);
+    assert.deepEqual(result.days.map(d => d.exercises.map(e => e.id)), [[1551, 203], [1551, 984], [203, 1551]]);
+    assert.equal(result.days[0].exercises[0].routine, 'push');
+    assert.ok(!result.gear.includes('bench'));
+});
+
+test('unrecognized IDs and overlong model plans are rejected without replacing the current plan', async t => {
+    const { plan } = await fixture(t, { createPlan: async () => [[999], [73], [203]] });
+    assert.equal((await plan({ previous: [[73], [203]], note: 'a variation' }))[0], 503);
+    assert.equal((await plan({ minutes: 15, focus: ['chest', 'legs', 'shoulders'], days: 1 }))[0], 422);
+});
+
+test('medical notes, cross-site POSTs, and anonymous hosted AI are stopped before the model', async t => {
+    let calls = 0;
+    const { plan } = await fixture(t, { requirePlannerMember: true, createPlan: async () => { calls++; } });
+    assert.equal((await plan({ note: 'I injured my foot' }))[0], 422);
+    assert.equal((await plan({}, { Origin: 'https://other.example' }))[0], 403);
+    assert.equal((await plan({}))[0], 401);
+    assert.equal(calls, 0);
+});
+
+test('provider adapter requests JSON and passes only planner fields', async () => {
+    const planner = openAiPlanner('test-only', 'demo-model', async (url, options) => {
+        assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+        const body = JSON.parse(options.body);
+        assert.equal(body.store, false);
+        assert.equal(body.response_format.type, 'json_object');
+        assert.equal(JSON.parse(body.messages[1].content).days, 3);
+        return { ok: true, json: async () => ({ choices: [{ message: { content: '{"days":[[73],[203],[984]]}' } }] }) };
+    });
+    assert.deepEqual(await planner({ allowed: [], spec: standard, revision: false }), [[73], [203], [984]]);
+});

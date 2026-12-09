@@ -326,6 +326,14 @@ for (const action of ['sign-in', 'sign-up']) {
 
 signOut.addEventListener('click', () => changeMember('sign-out', {}));
 
+const fromPlan = new URLSearchParams(location.search).get('exercise');
+const planRoutine = Object.keys(forgeRoutines).find(key => forgeRoutines[key].some(([id]) => String(id) === fromPlan));
+if (planRoutine) routine.value = planRoutine;
 setRoutine();
+if (planRoutine) {
+    exercise.value = fromPlan;
+    resetDetails();
+    lookup.click();
+}
 renderDraft();
 loadHistory();

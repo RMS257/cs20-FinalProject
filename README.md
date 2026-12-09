@@ -4,7 +4,7 @@ The original gym site now has a Workout Planner prototype. Start it with Node.js
 
     npm start
 
-Open http://localhost:3000 and choose **Workout Planner**. Pick a preset routine, select an exercise, then choose **Get exercise details**. The Node server requests public exercise data from [wger](https://wger.readthedocs.io/en/latest/api/api.html). No API key is needed. The three routines offer 24 exercises. The exercise panel shows equipment, a source link, and a front/back diagram based on wger muscle IDs. Green marks primary muscles and amber marks secondary muscles. Logging a set still works if wger is unavailable.
+Open http://localhost:3000. Choose **Workout Planner** to generate a week or **Workout Log** to record one. In the Workout Log, pick a preset routine, select an exercise, then choose **Get exercise details**. The Node server requests public exercise data from [wger](https://wger.readthedocs.io/en/latest/api/api.html). No API key is needed. The three routines offer 24 exercises. The exercise panel shows equipment, a source link, and a front/back diagram based on wger muscle IDs. Green marks primary muscles and amber marks secondary muscles. Logging a set still works if wger is unavailable.
 
 To demo, look up Bench Press in Upper Body Push and add a set of 8 reps at 95 lb. Pick Overhead Press and add another set. Select **Save workout**, then reopen the session in Workout History. Reload, select Bench Press again, and check the **Last time** note.
 
@@ -26,3 +26,13 @@ The Node server saves each whole workout in `workout_sessions` and returns the l
 With MongoDB configured, open Workout Planner and expand **Sign in or create an account**. Choose a username and a unique password of at least 12 characters. After you save a workout, sign out and sign in from another browser to reopen it. Guest workouts remain separate and are not migrated automatically.
 
 The Node app uses salted scrypt password hashes, expiring server-side sessions, and HTTP-only cookies. Use HTTPS, `FORGE_SECURE_COOKIE=1`, and `FORGE_PUBLIC_ORIGIN` on a deployed host. The in-process sign-in rate limit is intended for a single-instance class demo. Password reset, email verification, and production account administration are not included. Use throwaway credentials for class demos. The public browser-only preview does not collect passwords.
+
+## Conversational workout planner
+
+1. Run `npm ci` (Node 22+). Add your own project key as `OPENAI_API_KEY` in the server environment or local gitignored `.env`. The model defaults to `gpt-4o-mini`; set `FORGE_AI_MODEL` to override it with a Chat Completions model that supports JSON mode. Never put the key in browser code or Git. A ChatGPT subscription does not supply an API key.
+2. Run `npm start`, then open **Workout Planner**. Choose three 30-minute sessions, chest and legs, and select a flat bench, barbell and dumbbells. Generate the plan. If there is bench-dependent work, type “I no longer have a bench. Push-ups are okay.” and select **Revise current plan**. Click an exercise to load its muscle diagram and log a set. Try “skip lunges” for an explicit movement exclusion.
+3. Node sends preferences and allowed catalog items to the provider, not the workout log or account history. It checks IDs, required equipment, week length, focus and estimated time before displaying the result. Rest and training times are estimates. The current plan stays in the page and is not stored in MongoDB; logged sets still use the existing storage.
+4. No key or provider failure: a new request with an empty note can return a clearly labeled template. Free-text and revision requests report the error rather than pretending a template understood them. Injury-related requests are redirected to a qualified professional instead of being sent for workout advice.
+5. For hosted AI, configure MongoDB/sign-in and HTTPS as above. Non-loopback access to the model requires member sign-in. The demo has per-process request limits; for public deployment, set a billing budget and production-grade rate limits. Keep the app on a private demo host unless you intend public access.
+
+`npm test` covers the planner via the HTTP route with a fake model and never charges an API key.

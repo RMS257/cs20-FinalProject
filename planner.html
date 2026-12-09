@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FORGE Fitness | Build a Plan</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="workout.css">
+    <link rel="stylesheet" href="planner.css">
+    <script src="planner-page.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true">F</span><span>FORGE<span class="logo-word">FITNESS</span></span></a>
+            <nav class="main-nav" aria-label="Main navigation">
+                <a href="index.html">Home</a>
+                <a href="classes.html">Classes</a>
+                <a href="planner.html" aria-current="page">Build a Plan</a>
+                <a href="workout.html">Workout Log</a>
+            </nav>
+        </div>
+    </header>
+    <main id="main" class="container workout">
+        <p class="eyebrow">FORGE Training</p>
+        <h1>Build your workout week</h1>
+        <p>Tell FORGE how you like to train. Get a weekly plan, then ask for changes.</p>
+        <form id="plan-form" class="card plan-form" method="post" action="/api/planner">
+            <div class="plan-controls">
+                <label>Days per week
+                    <input name="days" type="number" min="1" max="6" value="3" required>
+                </label>
+                <label>Minutes per session
+                    <input name="minutes" type="number" min="15" max="90" value="30" required>
+                </label>
+                <label>Experience
+                    <select name="level">
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                    </select>
+                </label>
+            </div>
+            <fieldset>
+                <legend>What do you want to focus on?</legend>
+                <label><input type="checkbox" name="focus" value="chest" checked> Chest</label>
+                <label><input type="checkbox" name="focus" value="legs" checked> Legs</label>
+                <label><input type="checkbox" name="focus" value="back"> Back</label>
+                <label><input type="checkbox" name="focus" value="shoulders"> Shoulders</label>
+                <label><input type="checkbox" name="focus" value="arms"> Arms</label>
+                <label><input type="checkbox" name="focus" value="core"> Core</label>
+            </fieldset>
+            <fieldset>
+                <legend>What equipment can you use? Leave blank for bodyweight.</legend>
+                <label><input type="checkbox" name="gear" value="dumbbell"> Dumbbells</label>
+                <label><input type="checkbox" name="gear" value="barbell"> Barbell</label>
+                <label><input type="checkbox" name="gear" value="bench"> Flat bench</label>
+                <label><input type="checkbox" name="gear" value="incline bench"> Incline bench</label>
+                <label><input type="checkbox" name="gear" value="cable"> Cable machine</label>
+                <label><input type="checkbox" name="gear" value="pull-up bar"> Pull-up bar</label>
+                <label><input type="checkbox" name="gear" value="dip bars"> Dip bars</label>
+                <label><input type="checkbox" name="gear" value="rings"> Rings or TRX</label>
+                <label><input type="checkbox" name="gear" value="machine"> Gym machines</label>
+                <label><input type="checkbox" name="gear" value="mat"> Mat</label>
+            </fieldset>
+            <label for="plan-note">Anything else? You can use this box to ask for changes too.</label>
+            <textarea id="plan-note" name="note" maxlength="400" rows="3" placeholder="Example: I’m new to lifting and prefer simple exercises."></textarea>
+            <small id="plan-privacy">When AI is enabled, your preferences go to the model provider. Do not enter medical or personal information. For an injury, ask a qualified professional which movements to avoid first.</small>
+            <button class="button button-outline" name="action" value="new" type="submit">Generate plan</button>
+            <button class="button button-outline" id="revise-plan" name="action" value="revise" type="submit" hidden>Revise current plan</button>
+        </form>
+        <p id="plan-status" role="status" aria-live="polite"></p>
+        <section id="plan-result" aria-label="Weekly plan" class="plan-results"></section>
+    </main>
+</body>
+</html>

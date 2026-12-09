@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
+const { openAiPlanner, plannerHandler } = require('./planner');
 const { memberAccess } = require('./member-auth');
 const { exercises, historyHandler } = require('./workout-api');
 const mime = {
@@ -21,10 +22,12 @@ function names(items, select) {
     return Array.isArray(items) ? items.map(select).filter(n => typeof n === 'string' && n) : [];
 }
 
-function createServer(fetchExercise = fetch, { workoutStore, secureCookie = false, publicOrigin } = {}) {
+function createServer(fetchExercise = fetch, { workoutStore, secureCookie = false, publicOrigin, createPlan, requirePlannerMember = Boolean(publicOrigin) } = {}) {
     const auth = memberAccess(workoutStore?.members, secureCookie, sendJson);
     const history = historyHandler(workoutStore, secureCookie, sendJson, false, workoutStore?.members ? auth : null);
     const sessions = historyHandler(workoutStore, secureCookie, sendJson, true, workoutStore?.members ? auth : null);
+    const planner = plannerHandler({ sendJson, createPlan, canUseAI: async req =>
+        !requirePlannerMember || Boolean(await auth.identify(req)) });
     return http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         const route = (req.url || '/').split('?')[0];
@@ -36,6 +39,9 @@ function createServer(fetchExercise = fetch, { workoutStore, secureCookie = fals
             }
         }
         if (route.startsWith('/api/members/')) return auth.handle(req, res, route);
+        if (route === '/api/planner') return planner(req, res).catch(() => {
+            if (!res.headersSent && !res.destroyed) sendJson(res, 503, { error: 'Planner temporarily unavailable.' });
+        });
         if (route === '/api/workouts') return history(req, res);
         if (route === '/api/workouts/sessions') return sessions(req, res);
         if (req.method !== 'GET') {
@@ -74,7 +80,7 @@ function createServer(fetchExercise = fetch, { workoutStore, secureCookie = fals
         // Only serve the existing site's top-level public assets, never server files.
         const ext = path.extname(file);
         if (!/^[a-z0-9-]+\.(html|css|jpg)$/.test(file) &&
-            !['script.js', 'workout.js', 'muscle-diagram.js', 'exercise-catalog.js', 'classes.json'].includes(file)) {
+            !['script.js', 'workout.js', 'planner-page.js', 'muscle-diagram.js', 'exercise-catalog.js', 'classes.json'].includes(file)) {
             return sendJson(res, 404, { error: 'Page not found.' });
         }
         try {
@@ -110,7 +116,9 @@ async function start() {
     const server = createServer(fetch, {
         workoutStore,
         secureCookie,
-        publicOrigin
+        publicOrigin,
+        createPlan: openAiPlanner(process.env.OPENAI_API_KEY, process.env.FORGE_AI_MODEL || 'gpt-4o-mini'),
+        requirePlannerMember: Boolean(publicOrigin) || !['127.0.0.1', 'localhost', '::1'].includes(host)
     });
     for (const signal of ['SIGTERM', 'SIGINT']) {
         process.once(signal, () => server.close(async () => {
