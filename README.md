@@ -36,3 +36,18 @@ The Node app uses salted scrypt password hashes, expiring server-side sessions, 
 5. For hosted AI, configure MongoDB/sign-in and HTTPS as above. Non-loopback access to the model requires member sign-in. The demo has per-process request limits; for public deployment, set a billing budget and production-grade rate limits. Keep the app on a private demo host unless you intend public access.
 
 `npm test` covers the planner via the HTTP route with a fake model and never charges an API key.
+
+## How Node renders the original site
+
+The server renders the home, About, Explore, Classes, Memberships, Reviews,
+FAQ, Contact, Planner and Workout Log pages. `site-pages.js` combines each
+template in `views/` with one shared header, navigation and footer. Old
+`.html` URLs still work, but they are Node routes now, not files served to
+the browser. The browser still receives HTML, CSS and JavaScript.
+
+The Classes page demonstrates server-side rendering with data: the form sends
+a day to Node, Node filters `classes.json`, and the response already contains
+the matching cards. Node also renders the review cards directly from
+`views/reviews.json`. Filtering and review content work with browser
+JavaScript disabled. Interactive workout features still use JavaScript to call
+the existing Node API.

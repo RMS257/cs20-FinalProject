@@ -1,0 +1,128 @@
+<meta name="description"
+          content="Explore weekly fitness classes at FORGE Fitness.">
+
+    <meta name="keywords"
+          content="gym, fitness, classes, yoga, HIIT, strength training">
+
+    <title>Fitness Classes | FORGE Fitness</title>
+
+    <style>
+        .classes-intro {
+            text-align: center;
+            padding: 55px 0;
+        }
+
+        .classes-intro h1 {
+            margin: 15px 0;
+        }
+
+        .classes-intro p {
+            color: #cccccc;
+        }
+
+        .schedule-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .schedule-heading h2 {
+            margin: 0;
+        }
+
+        #dayFilter {
+            padding: 10px 15px;
+            margin-left: 10px;
+            background-color: #39FF14;
+            color: #171717;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .class-card {
+            transition: 0.2s;
+        }
+
+        .class-card:hover {
+            border-color: #39FF14;
+            transform: translateY(-4px);
+        }
+
+        .class-day {
+            color: #39FF14;
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .class-card h3 {
+            margin-top: 18px;
+            margin-bottom: 20px;
+        }
+
+        .class-detail {
+            color: #cccccc;
+            margin-bottom: 10px;
+        }
+
+        .class-divider {
+            border: none;
+            border-top: 1px solid #444444;
+            margin: 20px 0;
+        }
+
+        .trainer-name {
+            color: white;
+        }
+
+        @media (max-width: 600px) {
+            .classes-intro {
+                padding: 35px 0;
+            }
+
+            .schedule-heading {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            #dayFilter {
+                max-width: 100%;
+            }
+        }
+    </style>
+<!-- FORGE_MAIN -->
+<main id="main">
+
+        <section class="page-intro classes-intro">
+            <div class="container">
+                <p class="eyebrow">Train With Purpose</p>
+                <h1>Find Your Next <span class="accent">Challenge.</span></h1>
+                <p>
+                    From strength training to yoga, find a class
+                    that pushes you toward your fitness goals.
+                </p>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container">
+
+                <div class="schedule-heading">
+                    <h2>Weekly Class Schedule</h2>
+
+                    <!-- FORGE_CLASS_FILTER -->
+                </div>
+
+                <div id="classList" class="three-columns"><!-- FORGE_CLASS_CARDS --></div>
+
+            </div>
+        </section>
+
+    </main>
+<!-- FORGE_SCRIPTS -->
+

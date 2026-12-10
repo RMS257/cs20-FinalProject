@@ -502,3 +502,8 @@ a:focus-visible {
 .header-inner .logo {
     flex-shrink: 0;
 }
+
+/* Shared Node navigation and the server-side class filter. */
+.header-inner { flex-wrap: wrap; }
+.main-nav { display: flex; flex-wrap: wrap; }
+.day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }

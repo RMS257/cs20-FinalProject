@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 
 const { configuredPlanner, plannerHandler } = require('./planner');
+const { renderPage } = require('./site-pages');
 const { memberAccess } = require('./member-auth');
 const { exercises, historyHandler } = require('./workout-api');
 const mime = {
@@ -76,11 +77,22 @@ function createServer(fetchExercise = fetch, { workoutStore, secureCookie = fals
             }
         }
 
-        const file = route === '/' ? 'index.html' : route.slice(1);
-        // Only serve the existing site's top-level public assets, never server files.
+        try {
+            const query = (req.url || '').split('?').slice(1).join('?');
+            const page = await renderPage(route, new URLSearchParams(query));
+            if (page !== null) {
+                res.writeHead(200, { 'Content-Type': mime['.html'] });
+                return res.end(page);
+            }
+        } catch {
+            return sendJson(res, 500, { error: 'Page unavailable.' });
+        }
+
+        const file = route.slice(1);
+        // Serve only public assets; server modules and view files are not public routes.
         const ext = path.extname(file);
-        if (!/^[a-z0-9-]+\.(html|css|jpg)$/.test(file) &&
-            !['script.js', 'workout.js', 'planner-page.js', 'muscle-diagram.js', 'exercise-catalog.js', 'classes.json'].includes(file)) {
+        if (!/^[a-z0-9-]+\.(css|jpg)$/.test(file) &&
+            !['script.js', 'workout.js', 'planner-page.js', 'muscle-diagram.js', 'exercise-catalog.js'].includes(file)) {
             return sendJson(res, 404, { error: 'Page not found.' });
         }
         try {

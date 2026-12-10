@@ -1,34 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Find your fit with Basic, Student, and Premium memberships at FORGE Fitness.">
+<meta name="description" content="Find your fit with Basic, Student, and Premium memberships at FORGE Fitness.">
     <meta name="keywords" content="FORGE Fitness, gym memberships, student membership, fitness plans, Boston gym">
     <title>Memberships | FORGE Fitness</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
-        <div class="container header-inner">
-            <a class="logo" href="index.html" aria-label="FORGE Fitness home">
-                <span class="logo-mark" aria-hidden="true">F</span>
-                <span>FORGE<span class="logo-word">FITNESS</span></span>
-            </a>
-
-            <nav class="main-nav" aria-label="Main navigation">
-                <a href="about.html">About</a>
-                <a href="destination.html">Explore</a>
-                <a href="classes.html">Classes</a>
-                <a href="membership.html" aria-current="page">Memberships</a>
-                <a href="reviews.html">Reviews</a>
-            </nav>
-
-            <a class="button" href="destination.html#visit">Plan a Visit ↗</a>
-        </div>
-    </header>
-    <main id="main">
+<!-- FORGE_MAIN -->
+<main id="main">
         <section class="page-intro">
             <div class="container">
                 <p class="eyebrow">Your goals. Your routine.</p>
@@ -86,34 +60,8 @@
             <a class="button" href="contact.html">Get Started ↗</a>
         </section>
     </main>
-    <footer class="site-footer">
-        <div class="container footer-top">
-            <div>
-                <a class="logo" href="index.html" aria-label="FORGE Fitness home">
-                    <span class="logo-mark" aria-hidden="true">F</span>
-                    <span>FORGE<span class="logo-word">FITNESS</span></span>
-                </a>
-
-                <p>Make room for a stronger you.</p>
-            </div>
-
-            <nav class="footer-nav" aria-label="Footer navigation">
-                <a href="index.html">Home</a>
-                <a href="about.html">About</a>
-                <a href="destination.html">Explore</a>
-                <a href="classes.html">Classes</a>
-                <a href="membership.html" aria-current="page">Memberships</a>
-                <a href="reviews.html">Reviews</a>
-                <a href="faq.html">FAQ</a>
-                <a href="contact.html">Contact Us</a>
-            </nav>
-        </div>
-
-        <div class="container footer-bottom">
-            <p>© 2026 FORGE Fitness · Fictional student project</p>
-        </div>
-    </footer>
-    <script>
+<!-- FORGE_SCRIPTS -->
+<script>
         var planButtons = document.querySelectorAll(".membership-select");
 
         function selectMembership(event) {
@@ -134,5 +82,3 @@
             planButtons[i].addEventListener("click", selectMembership);
         }
     </script>
-</body>
-</html>
