@@ -2,7 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const { openAiPlanner, plannerHandler } = require('./planner');
+const { configuredPlanner, plannerHandler } = require('./planner');
 const { memberAccess } = require('./member-auth');
 const { exercises, historyHandler } = require('./workout-api');
 const mime = {
@@ -117,7 +117,7 @@ async function start() {
         workoutStore,
         secureCookie,
         publicOrigin,
-        createPlan: openAiPlanner(process.env.OPENAI_API_KEY, process.env.FORGE_AI_MODEL || 'gpt-4o-mini'),
+        createPlan: configuredPlanner(process.env),
         requirePlannerMember: Boolean(publicOrigin) || !['127.0.0.1', 'localhost', '::1'].includes(host)
     });
     for (const signal of ['SIGTERM', 'SIGINT']) {

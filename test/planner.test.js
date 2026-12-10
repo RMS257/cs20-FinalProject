@@ -82,3 +82,33 @@ test('provider adapter requests JSON and passes only planner fields', async () =
     });
     assert.deepEqual(await planner({ allowed: [], spec: standard, revision: false }), [[73], [203], [984]]);
 });
+
+test('Groq key takes priority with GPT-OSS and a strict output schema', async () => {
+    const { configuredPlanner } = require('../planner');
+    const planner = configuredPlanner({ GROQ_API_KEY: 'fake-groq', OPENAI_API_KEY: 'fake-openai' }, async (url, options) => {
+        assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions');
+        assert.equal(options.headers.Authorization, 'Bearer fake-groq');
+        const payload = JSON.parse(options.body);
+        assert.equal(payload.model, 'openai/gpt-oss-20b');
+        assert.equal(payload.reasoning_format, 'hidden');
+        assert.equal(payload.response_format.json_schema.strict, true);
+        assert.equal(payload.response_format.json_schema.schema.properties.days.items.items.type, 'integer');
+        assert.equal(payload.store, undefined);
+        return { ok: true, json: async () => ({ choices: [{ message: { content: '{"days":[[73],[203],[984]]}' } }] }) };
+    });
+    assert.deepEqual(await planner({ allowed: [], spec: standard, revision: false }), [[73], [203], [984]]);
+});
+
+test('Groq quota errors never retry a paid provider; template stays available', async t => {
+    const { configuredPlanner } = require('../planner');
+    const urls = [];
+    const createPlan = configuredPlanner({ GROQ_API_KEY: 'fake-groq', OPENAI_API_KEY: 'fake-openai' }, async url => {
+        urls.push(url);
+        return { ok: false, status: 429 };
+    });
+    const { plan } = await fixture(t, { createPlan });
+    const [status, result] = await plan({});
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'template');
+    assert.deepEqual(urls, ['https://api.groq.com/openai/v1/chat/completions']);
+});
