@@ -112,3 +112,43 @@ test('Groq quota errors never retry a paid provider; template stays available', 
     assert.equal(result.mode, 'template');
     assert.deepEqual(urls, ['https://api.groq.com/openai/v1/chat/completions']);
 });
+
+test('Gemini takes priority and returns a validated plan through the HTTP route', async t => {
+    const { configuredPlanner } = require('../planner');
+    const { plan } = await fixture(t, { createPlan: configuredPlanner({
+        GEMINI_API_KEY: 'test-gemini', GROQ_API_KEY: 'test-groq', OPENAI_API_KEY: 'test-openai'
+    }, async (url, options) => {
+        assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+        assert.equal(options.headers['x-goog-api-key'], 'test-gemini');
+        const body = JSON.parse(options.body);
+        assert.equal(body.generationConfig.responseMimeType, 'application/json');
+        assert.equal(body.generationConfig.responseJsonSchema.properties.days.items.items.type, 'integer');
+        assert.equal(JSON.parse(body.contents[0].parts[0].text).days, 3);
+        return { ok: true, json: async () => ({ candidates: [{
+            finishReason: 'STOP', content: { parts: [
+                { thought: true, text: 'not the plan' }, { text: '{"days":[[73],[203],[984]]}' }
+            ] }
+        }] }) };
+    }) });
+    const [status, result] = await plan({});
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'ai');
+    assert.deepEqual(result.days.map(day => day.exercises.map(exercise => exercise.id)), [[73], [203], [984]]);
+});
+
+test('Gemini quota errors do not retry other providers or replace an existing plan', async t => {
+    const { configuredPlanner } = require('../planner');
+    const urls = [];
+    const { plan } = await fixture(t, { createPlan: configuredPlanner({
+        GEMINI_API_KEY: 'test-gemini', GROQ_API_KEY: 'test-groq', OPENAI_API_KEY: 'test-openai'
+    }, async url => {
+        urls.push(url);
+        return { ok: false, status: 429 };
+    }) });
+    const [status, result] = await plan({});
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'template');
+    assert.equal((await plan({ note: 'change the plan', previous: [[73], [203], [984]] }))[0], 503);
+    assert.equal(urls.length, 2);
+    assert.ok(urls.every(url => url.startsWith('https://generativelanguage.googleapis.com/')));
+});
