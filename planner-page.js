@@ -4,6 +4,7 @@ const planForm = document.querySelector('#plan-form');
 const planResult = document.querySelector('#plan-result');
 const planStatus = document.querySelector('#plan-status');
 const revise = document.querySelector('#revise-plan');
+const equipmentField = document.querySelector('#plan-equipment');
 const noteField = document.querySelector('#plan-note');
 let current = [];
 let busy = false;
@@ -41,7 +42,7 @@ planForm.addEventListener('submit', async event => {
     const isRevision = event.submitter?.value === 'revise';
     const spec = {
         days: Number(form.get('days')), minutes: Number(form.get('minutes')), level: form.get('level'),
-        focus: form.getAll('focus'), gear: form.getAll('gear'), note: form.get('note'),
+        focus: form.getAll('focus'), equipment: form.get('equipment'), note: form.get('note'),
         previous: isRevision ? current : []
     };
     if (!spec.focus.length) { planStatus.textContent = 'Choose at least one focus area.'; return; }
@@ -59,7 +60,7 @@ planForm.addEventListener('submit', async event => {
         const changed = next.filter((day, i) => JSON.stringify(day) !== JSON.stringify(current[i])).length;
         renderPlan(result.days);
         current = next;
-        planForm.querySelectorAll('[name="gear"]').forEach(box => { box.checked = result.gear.includes(box.value); });
+        equipmentField.value = result.gear.join(', ');
         noteField.value = '';
         noteField.placeholder = 'Example: I no longer have a bench. Push-ups are okay.';
         revise.hidden = false;

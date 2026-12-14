@@ -152,3 +152,32 @@ test('Gemini quota errors do not retry other providers or replace an existing pl
     assert.equal(urls.length, 2);
     assert.ok(urls.every(url => url.startsWith('https://generativelanguage.googleapis.com/')));
 });
+
+test('plain-language equipment is shown in the form and works without AI', async t => {
+    const { url, plan } = await fixture(t);
+    const page = await (await fetch(url + '/planner.html')).text();
+    assert.match(page, /<textarea[^>]+name="equipment"/);
+    assert.doesNotMatch(page, /name="gear"/);
+    const [status, result] = await plan({ equipment: 'I have dumbbells and an incline bench, but no barbell.' });
+    assert.equal(status, 200);
+    assert.deepEqual(result.gear, ['dumbbell', 'incline bench']);
+    assert.ok(result.days.flatMap(day => day.exercises).every(e => !e.gear.includes('barbell')));
+    const [blankStatus, blank] = await plan({ equipment: '' });
+    assert.equal(blankStatus, 200);
+    assert.deepEqual(blank.gear, []);
+    assert.equal((await plan({ equipment: 'kettlebells' }))[0], 422);
+});
+
+test('the model gets confirmed equipment and cannot plan with excluded gear', async t => {
+    let modelInput;
+    const { plan } = await fixture(t, { createPlan: async input => {
+        modelInput = input;
+        return [[73], [203], [1551]];
+    } });
+    const [status, result] = await plan({ equipment: 'flat bench, dumbbells and barbell, except barbell' });
+    assert.equal(status, 200);
+    assert.deepEqual(modelInput.spec.gear, ['bench', 'dumbbell']);
+    assert.equal(modelInput.allowed.some(e => e.id === 73), false);
+    assert.equal(result.mode, 'template');
+    assert.ok(result.days.flatMap(day => day.exercises).every(e => !e.gear.includes('barbell')));
+});

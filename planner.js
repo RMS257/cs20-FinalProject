@@ -23,23 +23,56 @@ const avoidBench = /\b(?:no|without|avoid|remove|(?:don't|do not) have|no longer
 const onlyBodyweight = /\b(?:body\s?weight only|only body\s?weight|no equipment)\b/i;
 const onlyDumbbells = /\b(?:only (?:have |use )?dumbbells|dumbbells only)\b/i;
 
+// Map common descriptions to catalog equipment. Unnamed gear is never assumed.
+const equipmentWords = /\b(?:incline bench(?:es)?|adjustable bench(?:es)?|(?:flat )?bench(?:es)?|dumb\s?bells?|bar\s?bells?|cables?(?: machines?)?|pull[ -]?up bars?|dip (?:bars?|stations?)|rings?|trx|(?:gym )?machines?|(?:yoga |exercise )?mats?)\b/gi;
+const negative = /(?:^|\s)(?:no|not|without|avoid|exclude|skip|remove|no longer(?: have| use)?|only if|(?:do not|don't|dont) have(?: access to)?|(?:cannot|can't|cant) (?:use|access))\b/i;
+
+function equipmentFromText(text) {
+    const available = new Set(), excluded = new Set();
+    // A new clause or a positive statement ends a preceding exclusion.
+    const clauses = text.replace(/[‘’]/g, "'").replace(/\bexcept\b/gi, '; without ');
+    for (const clause of clauses.split(/[.;!?\n]+|\b(?:but|however|and\s+(?:i\s+)?(?=(?:have|can use|also have)\b))\b/i)) {
+        let end = 0, excluding = false;
+        for (const match of clause.matchAll(equipmentWords)) {
+            const between = clause.slice(end, match.index);
+            if (negative.test(between)) excluding = true;
+            const word = match[0].toLowerCase();
+            const item = /^incline/.test(word) ? 'incline bench' : /bench/.test(word) ? 'bench'
+                : /^dumb/.test(word) ? 'dumbbell' : /^bar/.test(word) ? 'barbell'
+                : /^cable/.test(word) ? 'cable' : /^pull/.test(word) ? 'pull-up bar'
+                : /^dip/.test(word) ? 'dip bars' : /^(rings?|trx)$/.test(word) ? 'rings'
+                : /machine/.test(word) ? 'machine' : 'mat';
+            // An adjustable bench doesn't prove that it can lock at an incline.
+            (excluding ? excluded : available).add(item);
+            end = match.index + match[0].length;
+        }
+    }
+    return { items: [...available].filter(item => !excluded.has(item)), recognized: available.size + excluded.size > 0 };
+}
+
 function clean(input) {
     if (!input || !Number.isInteger(input.days) || input.days < 1 || input.days > 6 ||
         !Number.isInteger(input.minutes) || input.minutes < 15 || input.minutes > 90 ||
         !levels.includes(input.level) || !Array.isArray(input.focus) || !input.focus.length ||
         input.focus.length > focuses.length || !input.focus.every(x => focuses.includes(x)) ||
-        !Array.isArray(input.gear) || input.gear.length > gear.length || !input.gear.every(x => gear.includes(x)) ||
+        (input.equipment !== undefined
+            ? typeof input.equipment !== 'string' || input.equipment.length > 240
+            : !Array.isArray(input.gear) || input.gear.length > gear.length || !input.gear.every(x => gear.includes(x))) ||
         typeof input.note !== 'string' || input.note.length > 400 ||
         !Array.isArray(input.previous) || input.previous.length > 6 ||
         !input.previous.every(row => Array.isArray(row) && row.length <= 6 &&
             row.every(id => Number.isInteger(id) && all.some(e => e.id === id)))) return null;
     const note = input.note.trim();
-    let equipment = [...new Set(input.gear)];
-    if (onlyBodyweight.test(note)) equipment = [];
+    const equipmentText = input.equipment?.trim() || '';
+    const parsed = equipmentFromText(equipmentText);
+    let equipment = input.equipment === undefined ? [...new Set(input.gear)] : parsed.items;
+    if (onlyBodyweight.test(note) || /\b(?:body\s?weight only|only body\s?weight)\b/i.test(equipmentText)) equipment = [];
     if (onlyDumbbells.test(note)) equipment = equipment.filter(x => x === 'dumbbell');
     if (avoidBench.test(note)) equipment = equipment.filter(x => x !== 'bench' && x !== 'incline bench');
     return { days: input.days, minutes: input.minutes, level: input.level,
-        focus: [...new Set(input.focus)], gear: equipment, note, previous: input.previous };
+        focus: [...new Set(input.focus)], gear: equipment, note, equipmentText,
+        unrecognizedEquipment: Boolean(equipmentText) && !parsed.recognized &&
+            !/^(?:none|nothing|n\/a)$|\b(?:body\s?weight|no equipment)\b/i.test(equipmentText), previous: input.previous };
 }
 
 function minutesFor(count, level) {
@@ -88,7 +121,7 @@ const weekSchema = {
 function plannerInput({ allowed, spec, revision }) {
     return JSON.stringify({
         days: spec.days, maxExercises: Math.min(6, Math.floor((spec.minutes - 5) / (spec.level === 'beginner' ? 5 : 7))),
-        focus: spec.focus, level: spec.level, note: spec.note, previous: revision ? spec.previous : [], allowed
+        focus: spec.focus, level: spec.level, equipment: spec.gear, note: spec.note, previous: revision ? spec.previous : [], allowed
     });
 }
 
@@ -184,8 +217,11 @@ function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
         let spec;
         try { spec = clean(JSON.parse(body)); } catch { /* Invalid JSON. */ }
         if (!spec) return sendJson(res, 400, { error: 'Check your days, time, focus and equipment.' });
-        if (medical.test(spec.note)) return sendJson(res, 422, {
+        if (medical.test(spec.note) || medical.test(spec.equipmentText)) return sendJson(res, 422, {
             error: 'FORGE cannot advise on injuries. Ask a qualified professional what movements to avoid, then enter only general preferences like “skip lunges” without medical details.'
+        });
+        if (spec.unrecognizedEquipment) return sendJson(res, 422, {
+            error: 'FORGE did not recognize that equipment. Try naming specific gear, like dumbbells, or leave the box blank for bodyweight.'
         });
         const avoided = new Set();
         const plain = spec.note.toLowerCase().replace(/\.\s*/g, ';');

@@ -32,19 +32,10 @@
                 <label><input type="checkbox" name="focus" value="arms"> Arms</label>
                 <label><input type="checkbox" name="focus" value="core"> Core</label>
             </fieldset>
-            <fieldset>
-                <legend>What equipment can you use? Leave blank for bodyweight.</legend>
-                <label><input type="checkbox" name="gear" value="dumbbell"> Dumbbells</label>
-                <label><input type="checkbox" name="gear" value="barbell"> Barbell</label>
-                <label><input type="checkbox" name="gear" value="bench"> Flat bench</label>
-                <label><input type="checkbox" name="gear" value="incline bench"> Incline bench</label>
-                <label><input type="checkbox" name="gear" value="cable"> Cable machine</label>
-                <label><input type="checkbox" name="gear" value="pull-up bar"> Pull-up bar</label>
-                <label><input type="checkbox" name="gear" value="dip bars"> Dip bars</label>
-                <label><input type="checkbox" name="gear" value="rings"> Rings or TRX</label>
-                <label><input type="checkbox" name="gear" value="machine"> Gym machines</label>
-                <label><input type="checkbox" name="gear" value="mat"> Mat</label>
-            </fieldset>
+            <label for="plan-equipment">What equipment do you have access to?</label>
+            <textarea id="plan-equipment" name="equipment" maxlength="240" rows="2"
+                aria-describedby="equipment-help" placeholder="Example: I have dumbbells and a flat bench, but no barbell."></textarea>
+            <small id="equipment-help">Leave blank for bodyweight. List the equipment you can actually use.</small>
             <label for="plan-note">Anything else? You can use this box to ask for changes too.</label>
             <textarea id="plan-note" name="note" maxlength="400" rows="3" placeholder="Example: I’m new to lifting and prefer simple exercises."></textarea>
             <small id="plan-privacy">When AI is enabled, your preferences go to the model provider. Do not enter medical or personal information. For an injury, ask a qualified professional which movements to avoid first.</small>
