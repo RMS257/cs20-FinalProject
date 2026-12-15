@@ -109,14 +109,37 @@ function renderHistory() {
         const item = document.createElement('li');
         const fold = document.createElement('details');
         const summary = document.createElement('summary');
-        const date = new Date(workout.createdAt).toLocaleDateString();
-        summary.textContent = workout.name + ' · ' + workout.sets.length +
-            (workout.sets.length === 1 ? ' set' : ' sets') + ' · ' + date;
-        const contents = document.createElement('ul');
+        fold.className = 'history-session';
+        const date = new Date(workout.createdAt).toLocaleDateString(undefined,
+            { month: 'short', day: 'numeric', year: 'numeric' });
+        const name = document.createElement('span');
+        name.className = 'history-name';
+        name.textContent = workout.name;
+        const meta = document.createElement('span');
+        meta.className = 'history-meta';
+        meta.textContent = date + ' · ' + workout.sets.length + (workout.sets.length === 1 ? ' set' : ' sets');
+        summary.append(name, meta);
+
+        const contents = document.createElement('div');
+        contents.className = 'history-groups';
+        const exercises = new Map();
         for (const set of workout.sets) {
-            const row = document.createElement('li');
-            row.textContent = set.name + ' · ' + setResult(set);
-            contents.append(row);
+            const id = String(set.id);
+            if (!exercises.has(id)) exercises.set(id, []);
+            exercises.get(id).push(set);
+        }
+        for (const sets of exercises.values()) {
+            const group = document.createElement('section');
+            const heading = document.createElement('h3');
+            heading.textContent = sets[0].name;
+            const rows = document.createElement('ol');
+            for (const set of sets) {
+                const row = document.createElement('li');
+                row.textContent = setResult(set);
+                rows.append(row);
+            }
+            group.append(heading, rows);
+            contents.append(group);
         }
         fold.append(summary, contents);
         item.append(fold);

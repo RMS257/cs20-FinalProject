@@ -39,8 +39,61 @@
     margin-top: 18px;
 }
 
-.workout-history li + li {
-    margin-top: 6px;
+#history {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.history-session {
+    border: 1px solid #505750;
+    border-radius: 6px;
+    background: #1d211e;
+}
+
+.history-session summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 12px;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 9px 14px;
+    list-style: none;
+}
+
+.history-session summary::-webkit-details-marker { display: none; }
+.history-session summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid #83db87;
+    border-bottom: 2px solid #83db87;
+    transform: rotate(45deg);
+}
+
+.history-session[open] summary::after { transform: rotate(225deg); }
+.history-session summary:hover { background: #28302a; }
+.history-session summary:focus-visible { outline: 2px solid #83db87; outline-offset: 2px; }
+.history-name { overflow-wrap: anywhere; }
+.history-meta { color: #c3cdc4; font-size: .8rem; font-weight: normal; }
+
+.history-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+    gap: 12px;
+    border-top: 1px solid #505750;
+    padding: 12px 14px;
+}
+
+.history-groups h3 { margin: 0 0 4px; font-size: 1rem; }
+.history-groups ol { margin: 0; padding-left: 1.4rem; font-size: .9rem; color: #dde5dd; }
+
+@media (max-width: 420px) {
+    .history-session summary { grid-template-columns: minmax(0, 1fr) 12px; gap: 2px 8px; }
+    .history-session summary::after { grid-column: 2; grid-row: 1 / span 2; }
+    .history-meta { grid-column: 1; }
 }
 
 .exercise-details p {
