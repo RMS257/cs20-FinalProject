@@ -218,3 +218,20 @@ test('one-box revision carries forward the last plan gear and respects exclusion
     assert.deepEqual(input.spec.gear, ['barbell', 'dumbbell']);
     assert.ok(!input.allowed.some(exercise => exercise.id === 73));
 });
+
+test('each routine lists 15 distinct choices and the planner checks gear on new exercises', async t => {
+    const catalog = require('../exercise-catalog');
+    for (const list of Object.values(catalog)) assert.equal(list.length, 15);
+    assert.equal(new Set(Object.values(catalog).flat().map(([id]) => id)).size, 45);
+    const { plan } = await fixture(t, { createPlan: async ({ allowed }) => {
+        assert.ok(allowed.some(e => e.id === 1218)); // knee push-up
+        assert.ok(allowed.some(e => e.id === 1312)); // bodyweight squat
+        assert.ok(!allowed.some(e => e.id === 1084)); // dumbbell floor press
+        return [[1218, 1312], [2684, 265], [1218, 1740]];
+    } });
+    const [status, result] = await plan({ gear: [] });
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'ai');
+    assert.equal(result.days.length, 3);
+    assert.ok(result.days.every(day => day.exercises.every(e => !e.gear.length)));
+});

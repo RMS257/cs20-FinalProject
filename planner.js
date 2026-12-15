@@ -12,7 +12,10 @@ const tags = {
     828: ['shoulders', 'dumbbell', 'incline bench'], 2766: ['back', 'rings'],
     507: ['legs', 'barbell'], 984: ['legs'], 458: ['core'],
     // A rack is not tracked in the form, so leave the barbell squat out of planning.
-    203: ['legs', 'dumbbell'], 371: ['legs', 'machine'], 167: ['core', 'mat']
+    203: ['legs', 'dumbbell'], 371: ['legs', 'machine'], 167: ['core', 'mat'],
+    1218: ['chest'], 1084: ['chest', 'dumbbell'], 20: ['shoulders', 'dumbbell'], 655: ['arms', 'dumbbell'], 129: ['chest', 'machine'], 2684: ['arms'], 351: ['shoulders', 'dumbbell'],
+    152: ['back', 'pull-up bar'], 81: ['back', 'dumbbell', 'bench'], 2669: ['back', 'dumbbell'], 628: ['back', 'cable'], 495: ['arms', 'dumbbell'], 636: ['back', 'mat'], 1709: ['shoulders', 'cable'],
+    265: ['legs'], 1312: ['legs'], 1572: ['core'], 294: ['legs', 'barbell', 'bench'], 364: ['legs', 'machine'], 1366: ['legs', 'dumbbell'], 1740: ['legs']
 };
 const all = Object.entries(catalog).flatMap(([routine, list]) => list.filter(([id]) => tags[id])
     .map(([id, name]) => ({ id, name, routine, focus: tags[id][0], gear: tags[id].slice(1) })));
