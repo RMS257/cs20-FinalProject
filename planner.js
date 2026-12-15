@@ -220,6 +220,29 @@ function dayFocus(ids, lookup) {
     return main ? labels[main] : 'Mixed';
 }
 
+// Resolve simple exercise swaps against the catalog, so Gemini cannot miss them.
+function exerciseSwap(note) {
+    const normalize = name => name.toLowerCase().replace(/\b(push|pull)[ -]?ups\b/g, '$1-up')
+        .replace(/[^a-z0-9]/g, '');
+    let text = note.toLowerCase().replace(/[.!?]+$/, '').trim();
+    const dayWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+    let day = null;
+    text = text.replace(/^(?:(?:on|for) )?day ([1-6]|one|two|three|four|five|six)[,:]?\s+|\s+(?:on|for) day ([1-6]|one|two|three|four|five|six)$/g,
+        (_, leading, trailing) => {
+            const value = leading || trailing;
+            day = (dayWords[value] || Number(value)) - 1;
+            return '';
+        });
+    const match = text.match(/^(?:please )?(?:replace|swap) (.+?) (?:with|for) (.+)$/) ||
+        text.match(/^instead of (.+?),?\s+i (?:want to|would like to) (?:do|use) (.+)$/);
+    const reverse = !match && text.match(/^(?:please )?(?:do|use|i (?:want to|would like to) (?:do|use)) (.+?) instead of (.+)$/);
+    if (!match && !reverse) return null;
+    const [fromName, toName] = match ? match.slice(1) : reverse.slice(1).reverse();
+    const from = all.find(e => normalize(e.name) === normalize(fromName));
+    const to = all.find(e => normalize(e.name) === normalize(toName));
+    return from && to ? { from, to, day } : null;
+}
+
 function plannerHandler({ sendJson, createPlan, requirePlannerMember = false,
     identify = async () => null, planStore }) {
     let windowEnd = 0, dayEnd = 0;
@@ -247,8 +270,8 @@ function plannerHandler({ sendJson, createPlan, requirePlannerMember = false,
             }
             body += buf;
         }
-        let spec;
-        try { spec = clean(JSON.parse(body)); } catch { /* Invalid JSON. */ }
+        let input, spec;
+        try { input = JSON.parse(body); spec = clean(input); } catch { /* Invalid JSON. */ }
         if (!spec) return sendJson(res, 400, { error: 'Check your days, time, focus and equipment.' });
         if (medical.test(spec.note) || medical.test(spec.equipmentText)) return sendJson(res, 422, {
             error: 'FORGE cannot advise on injuries. Ask a qualified professional what movements to avoid, then enter only general preferences like “skip lunges” without medical details.'
@@ -256,6 +279,9 @@ function plannerHandler({ sendJson, createPlan, requirePlannerMember = false,
         if (spec.unrecognizedEquipment) return sendJson(res, 422, {
             error: 'FORGE did not recognize that equipment. Try naming specific gear, like dumbbells, or leave the box blank for bodyweight.'
         });
+        const swap = spec.previous.length ? exerciseSwap(spec.note) : null;
+        // In a swap, mentioning a weight or bench is not a declaration of equipment access.
+        if (swap) spec.gear = [...new Set(input.gear || [])];
         const avoided = new Set();
         const plain = spec.note.toLowerCase().replace(/\.\s*/g, ';');
         for (const part of plain.split(/[;!?]/)) {
@@ -272,7 +298,29 @@ function plannerHandler({ sendJson, createPlan, requirePlannerMember = false,
             return sendJson(res, 409, { error: 'Your sign-in changed. Reload the planner before continuing.' });
         }
         let rows, mode;
-        if (createPlan) {
+        if (swap) {
+            if (requirePlannerMember && !member) return sendJson(res, 401, {
+                error: 'Sign in from the Workout Log to revise a plan.'
+            });
+            const { from, to, day } = swap;
+            const candidates = spec.previous.filter((_, i) => day === null || day === i);
+            if (from.id === to.id || !candidates.some(ids => ids.includes(from.id))) return sendJson(res, 422, {
+                error: from.name + ' is not available to replace in the selected session(s). Your plan is unchanged.'
+            });
+            if (!allowed.some(e => e.id === to.id)) return sendJson(res, 422, {
+                error: to.name + ' does not fit the equipment in your current plan. Your plan is unchanged.'
+            });
+            const revised = spec.previous.map((ids, i) => {
+                if ((day !== null && day !== i) || !ids.includes(from.id)) return ids;
+                return ids.includes(to.id) ? ids.filter(id => id !== from.id)
+                    : ids.map(id => id === from.id ? to.id : id);
+            });
+            if (!valid(revised, spec, allowed)) return sendJson(res, 422, {
+                error: 'That swap would conflict with your current time, equipment, or target muscle groups. Your plan is unchanged.'
+            });
+            rows = revised;
+            mode = 'edited';
+        } else if (createPlan) {
             if (requirePlannerMember && !member) return sendJson(res, 401, {
                 error: 'Sign in from the Workout Log to use AI planning.'
             });
@@ -306,6 +354,11 @@ function plannerHandler({ sendJson, createPlan, requirePlannerMember = false,
             mode = 'template';
             if (!valid(rows, spec, allowed)) return sendJson(res, 422, {
                 error: 'There is not enough session time to cover that combination. Try more time, more days, or fewer focus areas.'
+            });
+        }
+        if (spec.previous.length && spec.note && JSON.stringify(rows) === JSON.stringify(spec.previous)) {
+            return sendJson(res, 422, {
+                error: 'No exercises changed. Your saved plan is unchanged. Try “Replace Bench Press with Knee Push-Up on Day 1.”'
             });
         }
         const lookup = new Map(allowed.map(e => [e.id, e]));

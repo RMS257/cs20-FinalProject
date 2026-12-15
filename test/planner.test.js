@@ -253,3 +253,28 @@ test('day labels reflect the actual exercise mix in both plan modes', async t =>
     assert.equal(fallback.mode, 'template');
     assert.ok(fallback.days.every(day => day.focusLabel === 'Legs & Core'));
 });
+
+test('named swaps replace the actual exercise and can be limited to one day without calling Gemini', async t => {
+    let calls = 0;
+    const { plan } = await fixture(t, { createPlan: async () => { calls++; return null; } });
+    const previous = [[73, 984], [73, 203], [1551, 1312]];
+    const [status, change] = await plan({ gear: standard.gear, previous,
+        context: 'Instead of bench press, I want to do knee push ups on day one' });
+    assert.equal(status, 200);
+    assert.equal(change.mode, 'edited');
+    assert.deepEqual(change.days.map(day => day.exercises.map(e => e.id)),
+        [[1218, 984], [73, 203], [1551, 1312]]);
+    assert.equal(calls, 0);
+    const [missing, error] = await plan({ gear: [], previous: [[1551, 984], [1551, 1312], [1551, 265]],
+        context: 'Replace Push-Up with Dumbbell Floor Press on Day 1' });
+    assert.equal(missing, 422);
+    assert.match(error.error, /does not fit the equipment/);
+});
+
+test('an unchanged model revision reports no change instead of saving as a success', async t => {
+    const previous = [[73, 984], [1551, 203], [1551, 1312]];
+    const { plan } = await fixture(t, { createPlan: async () => previous });
+    const [status, result] = await plan({ gear: standard.gear, previous, context: 'make this more varied' });
+    assert.equal(status, 422);
+    assert.match(result.error, /No exercises changed/);
+});

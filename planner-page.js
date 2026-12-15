@@ -64,7 +64,8 @@ async function restorePlan() {
         }
         showPlan(plan);
         planStatus.textContent = plan.mode === 'template'
-            ? 'Restored your saved template plan.' : 'Restored your saved AI plan.';
+            ? 'Restored your saved template plan.'
+            : plan.mode === 'edited' ? 'Restored your saved workout plan.' : 'Restored your saved AI plan.';
     } catch {
         planStatus.textContent = 'Could not load your saved plan. You can still start a new one.';
     } finally {
@@ -103,7 +104,9 @@ planForm.addEventListener('submit', async event => {
         planMember = result.member ?? '!guest';
         if (isRevision) noteField.value = '';
         planStatus.textContent = result.mode === 'template' ? 'Template plan. Uses available gear and recognized exclusions, but may not follow every preference.'
-            : isRevision ? 'AI updated the plan. ' + changed + ' session(s) changed.'
+            : result.mode === 'edited' ? 'Exercise swap applied. ' + changed + ' session(s) changed.'
+            : isRevision ? (changed ? 'AI updated the plan. ' + changed + ' session(s) changed.'
+                : 'Plan settings applied. The exercises stayed the same.')
             : 'AI-generated plan checked against the FORGE catalog.';
         if (result.saved) planStatus.textContent += ' Saved to your account.';
         if (result.saveFailed) planStatus.textContent += ' This version could not be saved.';
