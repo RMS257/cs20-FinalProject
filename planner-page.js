@@ -19,7 +19,8 @@ function renderPlan(days) {
     const cards = days.map((day, i) => {
         const card = element('article', '');
         card.className = 'card';
-        card.append(element('h2', 'Day ' + (i + 1)), element('p', 'About ' + day.minutes + ' min, including warm-up and rest'));
+        const heading = 'Day ' + (i + 1) + (day.focusLabel ? ' · ' + day.focusLabel : '');
+        card.append(element('h2', heading), element('p', 'About ' + day.minutes + ' min, including warm-up and rest'));
         const list = element('ul', '');
         for (const item of day.exercises) {
             const line = element('li', '');

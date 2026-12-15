@@ -211,6 +211,15 @@ function configuredPlanner(env, request = fetch) {
     return openAiPlanner(env.OPENAI_API_KEY, env.FORGE_AI_MODEL || 'gpt-4o-mini', request);
 }
 
+// Name the day from the exercises selected, not from the model's wording.
+function dayFocus(ids, lookup) {
+    const labels = { push: 'Push', pull: 'Pull', legs: 'Legs & Core' };
+    const counts = { push: 0, pull: 0, legs: 0 };
+    for (const id of ids) counts[lookup.get(id).routine]++;
+    const main = Object.keys(counts).find(routine => counts[routine] > ids.length / 2);
+    return main ? labels[main] : 'Mixed';
+}
+
 function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
     let windowEnd = 0, dayEnd = 0;
     let count = 0, dayCount = 0;
@@ -288,6 +297,7 @@ function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
         }
         const lookup = new Map(allowed.map(e => [e.id, e]));
         return sendJson(res, 200, { mode, gear: spec.gear, days: rows.map(ids => ({
+            focusLabel: dayFocus(ids, lookup),
             minutes: minutesFor(ids.length, spec.level),
             exercises: ids.map(id => {
                 const e = lookup.get(id);

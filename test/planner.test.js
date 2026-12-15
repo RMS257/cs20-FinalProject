@@ -235,3 +235,21 @@ test('each routine lists 15 distinct choices and the planner checks gear on new 
     assert.equal(result.days.length, 3);
     assert.ok(result.days.every(day => day.exercises.every(e => !e.gear.length)));
 });
+
+test('day labels reflect the actual exercise mix in both plan modes', async t => {
+    const ai = await fixture(t, { createPlan: async () => [
+        [73, 348, 1551, 1185], [475, 355], [203, 458], [1551, 203]
+    ] });
+    const [status, result] = await ai.plan({
+        days: 4, focus: ['chest', 'back', 'legs'], gear: ['barbell', 'bench', 'dumbbell', 'cable', 'pull-up bar']
+    });
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'ai');
+    assert.deepEqual(result.days.map(day => day.focusLabel), ['Push', 'Pull', 'Legs & Core', 'Mixed']);
+
+    const template = await fixture(t);
+    const [templateStatus, fallback] = await template.plan({ focus: ['legs'], gear: [] });
+    assert.equal(templateStatus, 200);
+    assert.equal(fallback.mode, 'template');
+    assert.ok(fallback.days.every(day => day.focusLabel === 'Legs & Core'));
+});
