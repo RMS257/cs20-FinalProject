@@ -156,7 +156,8 @@ test('Gemini quota errors do not retry other providers or replace an existing pl
 test('plain-language equipment is shown in the form and works without AI', async t => {
     const { url, plan } = await fixture(t);
     const page = await (await fetch(url + '/planner.html')).text();
-    assert.match(page, /<textarea[^>]+name="equipment"/);
+    assert.match(page, /<textarea[^>]+name="context"/);
+    assert.equal((page.match(/<textarea\b/g) || []).length, 1);
     assert.doesNotMatch(page, /name="gear"/);
     const [status, result] = await plan({ equipment: 'I have dumbbells and an incline bench, but no barbell.' });
     assert.equal(status, 200);
@@ -180,4 +181,40 @@ test('the model gets confirmed equipment and cannot plan with excluded gear', as
     assert.equal(modelInput.allowed.some(e => e.id === 73), false);
     assert.equal(result.mode, 'template');
     assert.ok(result.days.flatMap(day => day.exercises).every(e => !e.gear.includes('barbell')));
+});
+
+test('one box accepts commercial gym and all six focus areas', async t => {
+    const { plan } = await fixture(t);
+    const [status, result] = await plan({
+        days: 3, minutes: 30, level: 'beginner',
+        focus: ['chest', 'legs', 'back', 'shoulders', 'arms', 'core'],
+        gear: [], context: 'I go to a commercial gym and have all standard equipment'
+    });
+    assert.equal(status, 200);
+    assert.equal(result.days.length, 3);
+    assert.ok(result.gear.includes('bench') && result.gear.includes('barbell'));
+    assert.ok(result.days.every(day => day.minutes <= 30));
+});
+
+test('commercial gym preferences still exclude unavailable gear and unwanted exercises', async t => {
+    const { plan } = await fixture(t);
+    const [status, result] = await plan({
+        gear: [], context: 'I have a commercial gym but no bench. Skip lunges.'
+    });
+    assert.equal(status, 200);
+    assert.ok(!result.gear.includes('bench') && !result.gear.includes('incline bench'));
+    assert.ok(result.days.flatMap(day => day.exercises).every(e => e.name !== 'Lunges'));
+});
+
+test('one-box revision carries forward the last plan gear and respects exclusions', async t => {
+    let input;
+    const { plan } = await fixture(t, { createPlan: async data => {
+        input = data;
+        return [[1551], [203], [984]];
+    } });
+    const [status, result] = await plan({ context: 'No bench.', gear: ['bench', 'barbell', 'dumbbell'], previous: [[73], [203], [984]] });
+    assert.equal(status, 200);
+    assert.equal(result.mode, 'ai');
+    assert.deepEqual(input.spec.gear, ['barbell', 'dumbbell']);
+    assert.ok(!input.allowed.some(exercise => exercise.id === 73));
 });

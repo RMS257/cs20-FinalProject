@@ -23,15 +23,24 @@ const avoidBench = /\b(?:no|without|avoid|remove|(?:don't|do not) have|no longer
 const onlyBodyweight = /\b(?:body\s?weight only|only body\s?weight|no equipment)\b/i;
 const onlyDumbbells = /\b(?:only (?:have |use )?dumbbells|dumbbells only)\b/i;
 
-// Map common descriptions to catalog equipment. Unnamed gear is never assumed.
+// A full gym means the common equipment in our catalog, not specialty gear like rings.
+const standardGym = /\b(?:commercial gym|fully equipped gym|full gym|(?:all )?standard (?:gym )?equipment)\b/gi;
+const standardGear = gear.filter(item => item !== 'rings');
+
+// Keep explicit exclusions even when the user starts from the full-gym baseline.
 const equipmentWords = /\b(?:incline bench(?:es)?|adjustable bench(?:es)?|(?:flat )?bench(?:es)?|dumb\s?bells?|bar\s?bells?|cables?(?: machines?)?|pull[ -]?up bars?|dip (?:bars?|stations?)|rings?|trx|(?:gym )?machines?|(?:yoga |exercise )?mats?)\b/gi;
 const negative = /(?:^|\s)(?:no|not|without|avoid|exclude|skip|remove|no longer(?: have| use)?|only if|(?:do not|don't|dont) have(?: access to)?|(?:cannot|can't|cant) (?:use|access))\b/i;
 
-function equipmentFromText(text) {
-    const available = new Set(), excluded = new Set();
+function equipmentFromText(text, priorGear = []) {
+    const available = new Set(priorGear), excluded = new Set();
     // A new clause or a positive statement ends a preceding exclusion.
     const clauses = text.replace(/[‘’]/g, "'").replace(/\bexcept\b/gi, '; without ');
     for (const clause of clauses.split(/[.;!?\n]+|\b(?:but|however|and\s+(?:i\s+)?(?=(?:have|can use|also have)\b))\b/i)) {
+        for (const match of clause.matchAll(standardGym)) {
+            if (!negative.test(clause.slice(0, match.index))) {
+                for (const item of standardGear) available.add(item);
+            }
+        }
         let end = 0, excluding = false;
         for (const match of clause.matchAll(equipmentWords)) {
             const between = clause.slice(end, match.index);
@@ -47,10 +56,15 @@ function equipmentFromText(text) {
             end = match.index + match[0].length;
         }
     }
+    if (excluded.has('bench')) excluded.add('incline bench');
     return { items: [...available].filter(item => !excluded.has(item)), recognized: available.size + excluded.size > 0 };
 }
 
 function clean(input) {
+    const unified = input?.context !== undefined;
+    if (unified && (typeof input.context !== 'string' || input.context.length > 400 ||
+        !Array.isArray(input.gear) || input.gear.length > gear.length ||
+        !input.gear.every(x => gear.includes(x)))) return null;
     if (!input || !Number.isInteger(input.days) || input.days < 1 || input.days > 6 ||
         !Number.isInteger(input.minutes) || input.minutes < 15 || input.minutes > 90 ||
         !levels.includes(input.level) || !Array.isArray(input.focus) || !input.focus.length ||
@@ -58,19 +72,20 @@ function clean(input) {
         (input.equipment !== undefined
             ? typeof input.equipment !== 'string' || input.equipment.length > 240
             : !Array.isArray(input.gear) || input.gear.length > gear.length || !input.gear.every(x => gear.includes(x))) ||
-        typeof input.note !== 'string' || input.note.length > 400 ||
+        (!unified && (typeof input.note !== 'string' || input.note.length > 400)) ||
         !Array.isArray(input.previous) || input.previous.length > 6 ||
         !input.previous.every(row => Array.isArray(row) && row.length <= 6 &&
             row.every(id => Number.isInteger(id) && all.some(e => e.id === id)))) return null;
-    const note = input.note.trim();
+    const note = (unified ? input.context : input.note).trim();
     const equipmentText = input.equipment?.trim() || '';
-    const parsed = equipmentFromText(equipmentText);
-    let equipment = input.equipment === undefined ? [...new Set(input.gear)] : parsed.items;
+    const parsed = equipmentFromText(unified ? note : equipmentText,
+        unified && input.previous.length ? input.gear : []);
+    let equipment = !unified && input.equipment === undefined ? [...new Set(input.gear)] : parsed.items;
     if (onlyBodyweight.test(note) || /\b(?:body\s?weight only|only body\s?weight)\b/i.test(equipmentText)) equipment = [];
     if (onlyDumbbells.test(note)) equipment = equipment.filter(x => x === 'dumbbell');
     if (avoidBench.test(note)) equipment = equipment.filter(x => x !== 'bench' && x !== 'incline bench');
     return { days: input.days, minutes: input.minutes, level: input.level,
-        focus: [...new Set(input.focus)], gear: equipment, note, equipmentText,
+        focus: [...new Set(input.focus)], gear: equipment, note, equipmentText, unified,
         unrecognizedEquipment: Boolean(equipmentText) && !parsed.recognized &&
             !/^(?:none|nothing|n\/a)$|\b(?:body\s?weight|no equipment)\b/i.test(equipmentText), previous: input.previous };
 }
@@ -259,8 +274,8 @@ function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
             } catch { /* Keep the non-AI fallback below. */ }
         }
         if (!rows) {
-            if (spec.note || spec.previous.length) return sendJson(res, 503, {
-                error: 'AI could not apply that request. Your current plan is unchanged. You can clear the note and start a new template instead.'
+            if ((!spec.unified && spec.note) || spec.previous.length) return sendJson(res, 503, {
+                error: 'AI could not apply that request. Your current plan is unchanged. You can start a new plan instead.'
             });
             rows = template(spec, allowed);
             mode = 'template';

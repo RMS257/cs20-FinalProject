@@ -4,9 +4,9 @@ const planForm = document.querySelector('#plan-form');
 const planResult = document.querySelector('#plan-result');
 const planStatus = document.querySelector('#plan-status');
 const revise = document.querySelector('#revise-plan');
-const equipmentField = document.querySelector('#plan-equipment');
 const noteField = document.querySelector('#plan-note');
 let current = [];
+let currentGear = [];
 let busy = false;
 
 function element(tag, text) {
@@ -42,7 +42,7 @@ planForm.addEventListener('submit', async event => {
     const isRevision = event.submitter?.value === 'revise';
     const spec = {
         days: Number(form.get('days')), minutes: Number(form.get('minutes')), level: form.get('level'),
-        focus: form.getAll('focus'), equipment: form.get('equipment'), note: form.get('note'),
+        focus: form.getAll('focus'), context: form.get('context'), gear: isRevision ? currentGear : [],
         previous: isRevision ? current : []
     };
     if (!spec.focus.length) { planStatus.textContent = 'Choose at least one focus area.'; return; }
@@ -60,11 +60,11 @@ planForm.addEventListener('submit', async event => {
         const changed = next.filter((day, i) => JSON.stringify(day) !== JSON.stringify(current[i])).length;
         renderPlan(result.days);
         current = next;
-        equipmentField.value = result.gear.join(', ');
-        noteField.value = '';
+        currentGear = result.gear;
+        if (isRevision) noteField.value = '';
         noteField.placeholder = 'Example: I no longer have a bench. Push-ups are okay.';
         revise.hidden = false;
-        planStatus.textContent = result.mode === 'template' ? 'Template plan. AI did not generate this plan.'
+        planStatus.textContent = result.mode === 'template' ? 'Template plan. Uses available gear and recognized exclusions, but may not follow every preference.'
             : isRevision ? 'AI updated the plan. ' + changed + ' session(s) changed.'
             : 'AI-generated plan checked against the FORGE catalog.';
     } catch {

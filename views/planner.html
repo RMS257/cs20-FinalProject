@@ -32,12 +32,11 @@
                 <label><input type="checkbox" name="focus" value="arms"> Arms</label>
                 <label><input type="checkbox" name="focus" value="core"> Core</label>
             </fieldset>
-            <label for="plan-equipment">What equipment do you have access to?</label>
-            <textarea id="plan-equipment" name="equipment" maxlength="240" rows="2"
-                aria-describedby="equipment-help" placeholder="Example: I have dumbbells and a flat bench, but no barbell."></textarea>
-            <small id="equipment-help">Leave blank for bodyweight. List the equipment you can actually use.</small>
-            <label for="plan-note">Anything else? You can use this box to ask for changes too.</label>
-            <textarea id="plan-note" name="note" maxlength="400" rows="3" placeholder="Example: I’m new to lifting and prefer simple exercises."></textarea>
+            <label for="plan-note">Equipment and preferences</label>
+            <textarea id="plan-note" name="context" maxlength="400" rows="3"
+                aria-describedby="equipment-help plan-privacy"
+                placeholder="Example: I go to a commercial gym, but skip lunges."></textarea>
+            <small id="equipment-help">Describe what you can use and anything to avoid. Leave blank for bodyweight when starting a new plan.</small>
             <small id="plan-privacy">When AI is enabled, your preferences go to the model provider. Do not enter medical or personal information. For an injury, ask a qualified professional which movements to avoid first.</small>
             <button class="button button-outline" name="action" value="new" type="submit">Generate plan</button>
             <button class="button button-outline" id="revise-plan" name="action" value="revise" type="submit" hidden>Revise current plan</button>
