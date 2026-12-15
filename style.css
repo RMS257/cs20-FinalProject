@@ -296,6 +296,23 @@ textarea.contact-form {
     border-radius: 4px;
 }
 
+.facility-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 3px;
+}
+
+.facility-image--recovery {
+    object-position: center 60%;
+}
+
+.facility-copy {
+    margin-top: 16px;
+}
+
 .body-copy {
     color: #cccccc;
 }
