@@ -27,8 +27,8 @@ function createServer(fetchExercise = fetch, { workoutStore, secureCookie = fals
     const auth = memberAccess(workoutStore?.members, secureCookie, sendJson);
     const history = historyHandler(workoutStore, secureCookie, sendJson, false, workoutStore?.members ? auth : null);
     const sessions = historyHandler(workoutStore, secureCookie, sendJson, true, workoutStore?.members ? auth : null);
-    const planner = plannerHandler({ sendJson, createPlan, canUseAI: async req =>
-        !requirePlannerMember || Boolean(await auth.identify(req)) });
+    const planner = plannerHandler({ sendJson, createPlan, requirePlannerMember,
+        identify: auth.identify, planStore: workoutStore?.plans });
     return http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         const route = (req.url || '/').split('?')[0];

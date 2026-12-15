@@ -220,12 +220,18 @@ function dayFocus(ids, lookup) {
     return main ? labels[main] : 'Mixed';
 }
 
-function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
+function plannerHandler({ sendJson, createPlan, requirePlannerMember = false,
+    identify = async () => null, planStore }) {
     let windowEnd = 0, dayEnd = 0;
     let count = 0, dayCount = 0;
     return async (req, res) => {
+        if (req.method === 'GET') {
+            const member = await identify(req);
+            const plan = member && planStore ? await planStore.load(member.memberId) : null;
+            return sendJson(res, 200, { plan, member: member?.username ?? null });
+        }
         if (req.method !== 'POST') {
-            res.setHeader('Allow', 'POST');
+            res.setHeader('Allow', 'GET, POST');
             return sendJson(res, 405, { error: 'Use POST for the planner.' });
         }
         if (!(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
@@ -260,9 +266,16 @@ function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
         if (!spec.focus.every(x => allowed.some(e => e.focus === x))) return sendJson(res, 422, {
             error: 'The catalog does not have a matching exercise for every focus area with that equipment. Change your focus or equipment.'
         });
+        const member = await identify(req);
+        const expectedMember = req.headers['x-forge-plan-member'];
+        if (expectedMember && expectedMember !== (member?.username ?? '!guest')) {
+            return sendJson(res, 409, { error: 'Your sign-in changed. Reload the planner before continuing.' });
+        }
         let rows, mode;
         if (createPlan) {
-            if (!await canUseAI(req)) return sendJson(res, 401, { error: 'Sign in from the Workout Log to use AI planning.' });
+            if (requirePlannerMember && !member) return sendJson(res, 401, {
+                error: 'Sign in from the Workout Log to use AI planning.'
+            });
             if (Date.now() >= windowEnd) { windowEnd = Date.now() + 60000; count = 0; }
             if (Date.now() >= dayEnd) { dayEnd = Date.now() + 86400000; dayCount = 0; }
             if (count >= 10 || dayCount >= 100) return sendJson(res, 429, { error: 'The demo has reached its planning limit. Try again later.' });
@@ -296,7 +309,9 @@ function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
             });
         }
         const lookup = new Map(allowed.map(e => [e.id, e]));
-        return sendJson(res, 200, { mode, gear: spec.gear, days: rows.map(ids => ({
+        const plan = { mode, gear: spec.gear,
+            settings: { days: spec.days, minutes: spec.minutes, level: spec.level, focus: spec.focus },
+            days: rows.map(ids => ({
             focusLabel: dayFocus(ids, lookup),
             minutes: minutesFor(ids.length, spec.level),
             exercises: ids.map(id => {
@@ -305,7 +320,17 @@ function plannerHandler({ sendJson, createPlan, canUseAI = async () => true }) {
                     sets: spec.level === 'beginner' ? 2 : 3,
                     target: id === 458 ? '20–30 sec' : '8–12 reps' };
             })
-        })) });
+        })) };
+        // Store the checked routine and settings. Free-text preferences are never saved.
+        let saved = false;
+        if (member && planStore) {
+            try {
+                await planStore.save(member.memberId, plan);
+                saved = true;
+            } catch { /* The plan can still be shown when storage is unavailable. */ }
+        }
+        return sendJson(res, 200, { ...plan, saved, saveFailed: Boolean(member && planStore && !saved),
+            member: member?.username ?? null });
     };
 }
 

@@ -8,6 +8,7 @@ async function openMongoWorkouts(uri, dbName) {
         const db = client.db(dbName);
         const sets = db.collection('workout_sets');
         const workouts = db.collection('workout_sessions');
+        const plans = db.collection('workout_plans');
         const accounts = db.collection('members');
         const sessions = db.collection('member_sessions');
         const order = { owner: 1, createdAt: -1, _id: -1 };
@@ -42,6 +43,15 @@ async function openMongoWorkouts(uri, dbName) {
                 },
                 async deleteSession(tokenHash) {
                     await sessions.deleteOne({ _id: tokenHash });
+                }
+            },
+            plans: {
+                async load(memberId) {
+                    const record = await plans.findOne({ _id: memberId }, { projection: { _id: 0, plan: 1 } });
+                    return record?.plan ?? null;
+                },
+                async save(memberId, plan) {
+                    await plans.updateOne({ _id: memberId }, { $set: { plan, updatedAt: new Date() } }, { upsert: true });
                 }
             },
             async list(owner) {

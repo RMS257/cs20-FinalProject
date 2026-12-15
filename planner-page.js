@@ -8,6 +8,7 @@ const noteField = document.querySelector('#plan-note');
 let current = [];
 let currentGear = [];
 let busy = false;
+let planMember;
 
 function element(tag, text) {
     const el = document.createElement(tag);
@@ -36,6 +37,42 @@ function renderPlan(days) {
     planResult.replaceChildren(...cards);
 }
 
+function showPlan(plan) {
+    renderPlan(plan.days);
+    current = plan.days.map(day => day.exercises.map(e => e.id));
+    currentGear = plan.gear;
+    noteField.placeholder = 'Example: I no longer have a bench. Push-ups are okay.';
+    revise.hidden = false;
+}
+
+async function restorePlan() {
+    busy = true;
+    const buttons = [...planForm.querySelectorAll('button')];
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+        const response = await fetch('/api/planner', { signal: AbortSignal.timeout(6000) });
+        if (!response.ok) throw new Error('Plan lookup failed.');
+        const { plan, member } = await response.json();
+        planMember = member ?? '!guest';
+        if (!plan) return;
+        const { days, minutes, level, focus } = plan.settings;
+        planForm.elements.days.value = days;
+        planForm.elements.minutes.value = minutes;
+        planForm.elements.level.value = level;
+        for (const input of planForm.querySelectorAll('input[name="focus"]')) {
+            input.checked = focus.includes(input.value);
+        }
+        showPlan(plan);
+        planStatus.textContent = plan.mode === 'template'
+            ? 'Restored your saved template plan.' : 'Restored your saved AI plan.';
+    } catch {
+        planStatus.textContent = 'Could not load your saved plan. You can still start a new one.';
+    } finally {
+        busy = false;
+        buttons.forEach(button => { button.disabled = false; });
+    }
+}
+
 planForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
@@ -53,21 +90,23 @@ planForm.addEventListener('submit', async event => {
     planStatus.textContent = isRevision ? 'Updating your plan…' : 'Building your plan…';
     try {
         const response = await fetch('/api/planner', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec)
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json',
+                ...(planMember ? { 'X-Forge-Plan-Member': planMember } : {}) },
+            body: JSON.stringify(spec)
         });
         const result = await response.json();
         if (!response.ok) { planStatus.textContent = result.error; return; }
         const next = result.days.map(day => day.exercises.map(e => e.id));
         const changed = next.filter((day, i) => JSON.stringify(day) !== JSON.stringify(current[i])).length;
-        renderPlan(result.days);
-        current = next;
-        currentGear = result.gear;
+        showPlan(result);
+        planMember = result.member ?? '!guest';
         if (isRevision) noteField.value = '';
-        noteField.placeholder = 'Example: I no longer have a bench. Push-ups are okay.';
-        revise.hidden = false;
         planStatus.textContent = result.mode === 'template' ? 'Template plan. Uses available gear and recognized exclusions, but may not follow every preference.'
             : isRevision ? 'AI updated the plan. ' + changed + ' session(s) changed.'
             : 'AI-generated plan checked against the FORGE catalog.';
+        if (result.saved) planStatus.textContent += ' Saved to your account.';
+        if (result.saveFailed) planStatus.textContent += ' This version could not be saved.';
     } catch {
         planStatus.textContent = 'FORGE could not reach the planner. Your current plan is unchanged.';
     } finally {
@@ -75,3 +114,5 @@ planForm.addEventListener('submit', async event => {
         buttons.forEach(button => { button.disabled = false; });
     }
 });
+
+restorePlan();
