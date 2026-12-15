@@ -22,6 +22,7 @@
     border-radius: 4px;
 }
 .plan-form small { display: block; margin-bottom: .35rem; }
+#plan-privacy { font-size: .75rem; }
 .plan-form button { margin-right: .5rem; }
 .plan-form button[hidden] { display: none; }
 .plan-results a { text-decoration: underline; }
